@@ -1,4 +1,4 @@
-// courier.controller.ts
+
 import {
   Body,
   Controller,
@@ -8,15 +8,20 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from "@nestjs/common";
+
 import { CourierCommandService } from "./courier-command.service";
 import { CourierQueryService } from "./courier-query.service";
+
 import { ChangeCourierPasswordDto } from "./dto/change-courier-password.dto";
 import { CreateCourierDto } from "./dto/create-courier.dto";
 import { LoginCourierDto } from "./dto/login-courier.dto";
 import { SetWorkingStateDto } from "./dto/set-working-state.dto";
 import { UpdateCourierDto } from "./dto/update-courier.dto";
+
 import { Public } from "src/auth/decorators/public.decorator";
+import { GetAvailableStopsDto } from "./dto/get-available-stops.dto";
 
 @Controller("couriers")
 export class CourierController {
@@ -24,6 +29,10 @@ export class CourierController {
     private readonly courierCommand: CourierCommandService,
     private readonly courierQuery: CourierQueryService,
   ) {}
+
+  // ==================================================
+  // REGISTRATION & AUTHENTICATION
+  // ==================================================
 
   @Post()
   @Public()
@@ -37,6 +46,31 @@ export class CourierController {
   login(@Body() dto: LoginCourierDto) {
     return this.courierCommand.login(dto.dni, dto.password);
   }
+
+  // ==================================================
+  // COURIER APP
+  // ==================================================
+
+  /**
+   * Obtiene las entregas disponibles para un cadete
+   * dentro de su nodo operativo actual.
+   */
+  @Get(":courierId/available-stops")
+  @Public()
+  getAvailableStops(
+    @Param("courierId") courierId: string,
+    @Query() dto: GetAvailableStopsDto,
+  ) {
+    return this.courierQuery.getAvailableStops({
+      courierId,
+      companyId: dto.companyId,
+      nodeId: dto.nodeId,
+    });
+  }
+
+  // ==================================================
+  // COURIER ADMINISTRATION
+  // ==================================================
 
   @Get()
   @Public()
@@ -64,7 +98,10 @@ export class CourierController {
 
   @Patch(":id/working-state")
   @Public()
-  setWorkingState(@Param("id") id: string, @Body() dto: SetWorkingStateDto) {
+  setWorkingState(
+    @Param("id") id: string,
+    @Body() dto: SetWorkingStateDto,
+  ) {
     return this.courierCommand.setWorkingState(id, dto.isAvailable);
   }
 

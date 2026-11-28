@@ -18,6 +18,9 @@ export class CreateCourierDto {
   dni!: string;
 
   @IsString()
+  deliveryCompanyId: string;
+
+  @IsString()
   @MinLength(6)
   password!: string;
 

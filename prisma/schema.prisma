@@ -225,7 +225,10 @@ model Business {
   Order                 Order[]
   positions             Position[]
   offeredServices       OfferedService[]
+  logisticsNode         LogisticsNode?          @relation(fields: [logisticsNodeId], references: [id], onDelete: Restrict)
+  logisticsNodeId       String?
 
+  @@index([logisticsNodeId])
   @@map("negocios")
 }
 
@@ -752,6 +755,11 @@ model DeliveryCompany {
   zones            DeliveryZone[]
   priceMatrices    DeliveryPriceMatrix[]
   orders           Order[]               @relation("DeliveryCompanyOrder")
+  // Nuevas relaciones de Hunay Delivery
+  logisticsOrigins LogisticsOrigin[]
+  deliveryCommands DeliveryCommandV2[]
+  deliveryStops    DeliveryStop[]
+  couriers         Courier[]
 }
 
 model DeliveryZone {
@@ -1306,8 +1314,52 @@ enum TreasuryAccountType {
   DIGITAL_WALLET
   SAFE_BOX
 }
-// --- ENUMS EXCLUSIVOS PARA LA V2 ---
 
+// ==========================================
+// ENUMS
+// ==========================================
+
+// ============================================================
+// HUNAY DELIVERY
+// Sistema de gestión logística independiente.
+//
+// Conceptos principales:
+//
+// DeliveryCommand: solicitud logística.
+// DeliveryStop: destino o entrega individual de una solicitud.
+// StopAssignment: historial de asignaciones de cadetes.
+// CourierRoute: recorrido asignado a un cadete.
+// CourierRouteStop: relación entre una ruta y sus entregas,
+//                   incluyendo el orden de visita.
+//
+// Una solicitud puede contener muchos destinos.
+// Una ruta puede contener destinos de distintas solicitudes.
+// Un destino puede participar en distintas rutas a lo largo
+// del tiempo, conservando el historial de recorridos.
+// ============================================================
+
+// ============================================================
+// ENUMS
+// Estados y clasificaciones utilizadas por el sistema.
+// ============================================================
+
+/// Canal por el que ingresó una solicitud logística.
+enum CommandSource {
+  /// Solicitud generada desde Hunay Business.
+  BUSINESS_APP
+
+  /// Solicitud cargada manualmente desde la central logística.
+  LOGISTICS_PANEL
+
+  /// Solicitud generada desde una aplicación de consumidores.
+  CONSUMER_APP
+
+  /// Solicitud recibida mediante una integración externa.
+  API
+}
+
+/// Estado de la solicitud desde la perspectiva del comercio.
+/// Es independiente del estado operativo de la mensajería.
 enum BusinessCommandStatusV2 {
   PENDING
   QUOTE_REQUESTED
@@ -1317,6 +1369,8 @@ enum BusinessCommandStatusV2 {
   CANCELLED
 }
 
+/// Estado general de una solicitud desde la perspectiva logística.
+/// Debe mantenerse coherente con el estado de sus DeliveryStop.
 enum LogisticsCommandStatusV2 {
   PENDING
   QUOTED
@@ -1325,17 +1379,93 @@ enum LogisticsCommandStatusV2 {
   IN_TRANSIT
   COMPLETED
   REJECTED
+  CANCELLED
 }
 
-enum CommandAssignmentStatus {
-  ASSIGNED        // Aceptó / fue asignado al comando
-  GOING_TO_PICKUP // Yendo a buscar al local
-  PICKED_UP       // Retiró el pedido
-  DELIVERED       // Entregó
-  RELEASED        // Lo liberó / dejó disponible
-  CANCELLED       // Cancelado
+/// Indica si conocemos y confirmamos el destino de una entrega.
+/// Es independiente del estado operativo de DeliveryStop.
+///
+/// Ejemplo: un cadete puede aceptar una entrega cuyo destino
+/// todavía no conoce. En ese caso, el destino está PENDING
+/// y la entrega puede estar ACCEPTED.
+enum DestinationStatus {
+  PENDING
+  CONFIRMED
 }
 
+/// Ciclo de vida operativo de una entrega individual.
+enum DeliveryStopStatus {
+  /// Entrega creada, todavía sin asignación.
+  PENDING
+
+  /// Entrega asignada a un cadete.
+  ASSIGNED
+
+  /// El cadete aceptó la entrega.
+  ACCEPTED
+
+  /// El cadete retiró el pedido.
+  PICKED_UP
+
+  /// Entrega completada.
+  DELIVERED
+
+  /// No se pudo completar la entrega.
+  FAILED
+
+  /// Entrega cancelada.
+  CANCELLED
+}
+
+/// Estados del historial de asignaciones de una entrega.
+enum StopAssignmentStatus {
+  /// Entrega asignada al cadete.
+  ASSIGNED
+
+  /// El cadete aceptó la asignación.
+  ACCEPTED
+
+  /// La asignación fue liberada.
+  RELEASED
+
+  /// La asignación anterior fue reemplazada por otra.
+  REASSIGNED
+
+  /// El cadete completó la entrega.
+  COMPLETED
+
+  /// La asignación fue cancelada.
+  CANCELLED
+}
+
+/// Estado operativo de una ruta de cadete.
+enum CourierRouteStatus {
+  /// Ruta creada, todavía sin comenzar.
+  DRAFT
+
+  /// Ruta asignada y preparada.
+  ASSIGNED
+
+  /// El cadete comenzó a realizar el recorrido.
+  IN_PROGRESS
+
+  /// Todas las entregas de la ruta fueron procesadas.
+  COMPLETED
+
+  /// Ruta cancelada.
+  CANCELLED
+}
+
+/// Tipo de actor que realizó una operación.
+/// Se utiliza principalmente para auditoría.
+enum ActorType {
+  SYSTEM
+  DISPATCHER
+  COURIER
+  BUSINESS
+}
+
+/// Estado administrativo de un cadete.
 enum CourierStatus {
   ACTIVE
   INACTIVE
@@ -1343,6 +1473,7 @@ enum CourierStatus {
   BANNED
 }
 
+/// Tipo de vehículo utilizado por el cadete.
 enum VehicleType {
   MOTORCYCLE
   BICYCLE
@@ -1350,88 +1481,669 @@ enum VehicleType {
   ON_FOOT
 }
 
-model DeliveryCommandV2 {
-  id         String  @id @default(uuid())
-  businessId String? // Opcional: null cuando el comando lo crea logística directo (ej. WhatsApp / particular)
-  orderId    String?
+// ============================================================
+// LOGISTICS ORIGIN
+//
+// Directorio de comercios, clientes frecuentes y puntos
+// habituales desde donde se retiran pedidos.
+//
+// Permite seleccionar rápidamente un origen sin tener que
+// escribir nuevamente sus datos en cada solicitud.
+//
+// businessId es opcional porque también pueden existir
+// puntos de retiro que no pertenecen a un comercio de Hunay.
+// ============================================================
 
-  // --- DOBLE ESTADO (Separación de incumbencias V2) ---
-  businessStatus  BusinessCommandStatusV2  @default(PENDING)
-  logisticsStatus LogisticsCommandStatusV2 @default(PENDING)
+model LogisticsOrigin {
+  id String @id @default(uuid())
 
-  // Ubicaciones y logística base
-  originName           String?
-  originAddress        String?
-  originLatitude       Float?
-  originLongitude      Float?
-  destinationAddress   String?
-  destinationLatitude  Float?
-  destinationLongitude Float?
-  distanceKm           Float? // Distancia estimada entre origen y destino en km
-  zoneId               String?
-  notes                String?
-  quotedCost           Int? // Abierto y editable por logística
-  externalId           String?
-  failureReason        String?
+  /// Comercio de Hunay asociado, si existe.
+  /// Es único porque este diseño contempla un origen por comercio.
+  /// Si en el futuro necesitamos sucursales, habrá que quitar @unique.
+  businessId String? @unique
 
-  // --- CAMBIO DE PAGO ---
-  paymentAmount Int? // Si tiene valor (> 0), el cadete sabe que debe llevar plata / pagar
+  // Empresa propietaria de este origen.
+  deliveryCompanyId String
 
-  // Propiedades operativas
-  requiredCouriers Int     @default(1) // Cuántos cadetes pidió el comercio o logística
-  assignedCouriers Int     @default(0) // Cuántos cadetes aceptó/asignó la logística hasta ahora
-  isShareable      Boolean @default(true) // Indica si se puede combinar en el mismo viaje
+  name  String
+  phone String?
 
-  // Tiempos
+  /// Dirección habitual del punto de retiro.
+  address   String
+  latitude  Float
+  longitude Float
+
+  /// Indicaciones habituales para los cadetes.
+  defaultNotes String?
+
+  isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Relaciones
-  assignments DeliveryCommandAssignment[]
+  /// Solicitudes que utilizaron este origen.
+  commands DeliveryCommandV2[]
 
-  // Índices y restricciones independientes para la V2
-  @@index([businessId])
-  @@index([orderId])
-  @@index([businessStatus])
-  @@index([logisticsStatus])
+  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId], references: [id], onDelete: Restrict)
+  logisticsNode   LogisticsNode?  @relation(fields: [logisticsNodeId], references: [id])
+  logisticsNodeId String?
+
+  // Un comercio puede tener un origen por empresa.
+  @@index([deliveryCompanyId, isActive, name])
+  @@index([phone])
 }
 
-model DeliveryCommandAssignment {
-  id          String                  @id @default(uuid())
-  commandId   String
-  courierId   String
-  status      CommandAssignmentStatus @default(ASSIGNED)
+// ============================================================
+// LOGISTICS NODE
+// ============================================================
+// Representa una zona geográfica de operación.
+//
+// Cada nodo:
+// - Tiene un polígono que delimita su territorio.
+// - Agrupa los negocios pertenecientes a esa zona.
+// - Agrupa los pedidos originados en esa zona.
+// - Puede tener nodos vecinos.
+// - Permite organizar la distribución de cadetes.
+//
+// No existe una entidad Zone independiente.
+// El nodo ES la zona logística.
 
-  assignedAt  DateTime                @default(now())
-  acceptedAt  DateTime?
+model LogisticsNode {
+  id String @id @default(uuid())
+
+  name        String
+  code        String  @unique
+  description String?
+
+  // Polígono geográfico que delimita el nodo.
+  // Formato recomendado: GeoJSON Polygon.
+  polygon Json
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Negocios asignados a esta zona.
+  businesses Business[]
+
+  logisticsOrigin LogisticsOrigin[]
+
+  // Pedidos originados en este nodo.
+  deliveryCommands DeliveryCommandV2[]
+
+  // Relaciones de vecindad.
+  neighborsFrom LogisticsNodeNeighbor[] @relation("NodeFrom")
+  neighborsTo   LogisticsNodeNeighbor[] @relation("NodeTo")
+
+  @@index([isActive])
+  @@map("logistics_nodes")
+}
+
+// ============================================================
+// LOGISTICS NODE NEIGHBOR
+// ============================================================
+// Define la relación de vecindad entre dos nodos.
+//
+// Ejemplo:
+// Nodo A -> Nodo B
+// Nodo A -> Nodo C
+//
+// Las relaciones son dirigidas.
+// Si A es vecino de B, también debemos registrar
+// B como vecino de A.
+//
+// Esto permite consultar rápidamente los nodos cercanos.
+
+model LogisticsNodeNeighbor {
+  id String @id @default(uuid())
+
+  nodeId         String
+  neighborNodeId String
+
+  // Nodo de origen de la relación.
+  node LogisticsNode @relation("NodeFrom", fields: [nodeId], references: [id], onDelete: Cascade)
+
+  // Nodo vecino.
+  neighbor LogisticsNode @relation("NodeTo", fields: [neighborNodeId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  // Evita relaciones duplicadas.
+  @@unique([nodeId, neighborNodeId])
+  @@index([nodeId])
+  @@index([neighborNodeId])
+  @@map("logistics_node_neighbors")
+}
+
+// ============================================================
+// DELIVERY COMMAND
+//
+// Representa una SOLICITUD LOGÍSTICA.
+//
+// Una solicitud puede contener uno o varios destinos.
+//
+// Ejemplo:
+// Un comercio solicita 4 cadetes para realizar 4 entregas.
+// Se crea UN DeliveryCommand con CUATRO DeliveryStop.
+//
+// Si el mismo comercio vuelve a solicitar un cadete,
+// se crea otro DeliveryCommand independiente.
+//
+// No se deben agrupar todas las solicitudes de un comercio
+// en un único Command.
+//
+// Puede originarse desde Hunay Business, la central logística,
+// una aplicación de consumidores o una API.
+// ============================================================
+
+model DeliveryCommandV2 {
+  id     String        @id @default(uuid())
+  source CommandSource @default(BUSINESS_APP)
+
+  // Empresa responsable de gestionar esta solicitud.
+  deliveryCompanyId String
+
+  // ----------------------------------------------------------
+  // Vinculaciones externas
+  // ----------------------------------------------------------
+
+  /// Comercio de Hunay asociado, si corresponde.
+  /// Se conserva como identificador escalar para permitir
+  /// solicitudes de comercios externos al ecosistema Hunay.
+  businessId String?
+
+  /// Origen habitual seleccionado del directorio logístico.
+  logisticsOriginId String?
+
+  /// Pedido original de Hunay Business, si existe.
+  orderId String?
+
+  // ----------------------------------------------------------
+  // Estados de la solicitud
+  // ----------------------------------------------------------
+
+  /// Estado que ve el comercio.
+  /// Puede ser null cuando no existe un comercio asociado.
+  businessStatus BusinessCommandStatusV2?
+
+  /// Estado general de la solicitud para la central logística.
+  logisticsStatus LogisticsCommandStatusV2 @default(PENDING)
+
+  // ----------------------------------------------------------
+  // Snapshot del origen
+  //
+  // Guardamos una copia de los datos del origen al crear
+  // la solicitud. Así, si posteriormente cambia el directorio,
+  // no modificamos los datos históricos de pedidos anteriores.
+  // ----------------------------------------------------------
+
+  originName      String?
+  originAddress   String?
+  originLatitude  Float?
+  originLongitude Float?
+
+  /// Zona logística de origen.
+  zoneId String?
+
+  // ----------------------------------------------------------
+  // Información general
+  // ----------------------------------------------------------
+
+  /// Indicaciones generales de la solicitud.
+  notes String?
+
+  /// Identificador externo para integraciones.
+  externalId String?
+
+  /// Motivo general de rechazo o fallo de la solicitud.
+  failureReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // ----------------------------------------------------------
+  // Relaciones
+  // ----------------------------------------------------------
+
+  logisticsOrigin LogisticsOrigin? @relation(fields: [logisticsOriginId], references: [id], onDelete: SetNull)
+
+  /// Destinos individuales incluidos en esta solicitud.
+  stops DeliveryStop[]
+
+  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId], references: [id], onDelete: Restrict)
+  logisticsNode   LogisticsNode?  @relation(fields: [logisticsNodeId], references: [id], onDelete: Restrict)
+  logisticsNodeId String?
+
+  @@unique([id, deliveryCompanyId])
+  @@index([logisticsNodeId])
+  @@index([businessId, businessStatus, createdAt])
+  @@index([businessId, createdAt])
+  @@index([businessStatus, createdAt])
+  @@index([deliveryCompanyId, logisticsStatus, createdAt])
+  @@index([deliveryCompanyId, businessStatus, createdAt])
+  @@index([deliveryCompanyId, createdAt])
+  @@index([deliveryCompanyId, source, createdAt])
+  @@index([orderId])
+}
+
+// ============================================================
+// DELIVERY STOP
+//
+// Representa UNA ENTREGA o un CUPO INDIVIDUAL de cadete.
+//
+// Es la unidad operativa que se asigna, acepta, retira
+// y finalmente entrega.
+//
+// Una Stop puede crearse sin conocer todavía su destino.
+//
+// Ejemplo:
+// Un comercio solicita 3 cadetes, pero todavía no conoce
+// las direcciones de entrega.
+//
+// Se crean tres DeliveryStop con destinationStatus = PENDING.
+// Cada cadete puede aceptar una Stop y completar su destino
+// cuando recibe la dirección del comercio.
+//
+// IMPORTANTE:
+// No contiene routeId ni sequence.
+// La pertenencia y el orden de una entrega dentro de una ruta
+// se gestionan exclusivamente mediante CourierRouteStop.
+// ============================================================
+
+model DeliveryStop {
+  id        String @id @default(uuid())
+  commandId String
+
+  // Empresa propietaria del destino.
+  // Se almacena directamente para optimizar
+  // consultas operativas multiempresa.
+  deliveryCompanyId String
+
+  // ----------------------------------------------------------
+  // Cadete actualmente responsable
+  //
+  // Es una referencia rápida al cadete que actualmente
+  // tiene asignada esta entrega.
+  //
+  // El historial completo se conserva en StopAssignment.
+  // Ambas fuentes deben actualizarse transaccionalmente.
+  // ----------------------------------------------------------
+
+  activeCourierId String?
+
+  // ----------------------------------------------------------
+  // Destino
+  //
+  // Puede estar vacío cuando la solicitud se crea sin
+  // dirección conocida.
+  //
+  // La dirección puede ser completada posteriormente
+  // por el cadete o por un operador autorizado.
+  // ----------------------------------------------------------
+
+  destinationAddress   String?
+  destinationLatitude  Float?
+  destinationLongitude Float?
+
+  // ----------------------------------------------------------
+  // Estado del destino
+  //
+  // Es independiente del estado operativo de la entrega.
+  //
+  // PENDING: todavía no se confirmó la dirección.
+  // CONFIRMED: la dirección fue informada y confirmada.
+  //
+  // La confirmación no exige necesariamente coordenadas:
+  // una dirección textual puede estar confirmada mientras
+  // se resuelve su geolocalización.
+  // ----------------------------------------------------------
+
+  destinationStatus DestinationStatus @default(PENDING)
+
+  destinationConfirmedAt     DateTime?
+  destinationConfirmedByType ActorType?
+  destinationConfirmedById   String?
+
+  // ----------------------------------------------------------
+  // Información económica y de distancia
+  //
+  // Estos datos pertenecen a cada entrega individual,
+  // porque los destinos de una misma solicitud pueden
+  // tener distancias y precios diferentes.
+  // ----------------------------------------------------------
+
+  distanceKm    Float?
+  quotedCost    Int?
+  paymentAmount Int?
+
+  // ----------------------------------------------------------
+  // Información operativa
+  // ----------------------------------------------------------
+
+  notes         String?
+  failureReason String?
+
+  /// Estado actual de la entrega.
+  status DeliveryStopStatus @default(PENDING)
+
   pickedUpAt  DateTime?
   deliveredAt DateTime?
-  releasedAt  DateTime?
+  cancelledAt DateTime?
 
-  command     DeliveryCommandV2       @relation(fields: [commandId], references: [id], onDelete: Cascade)
-  courier     Courier                 @relation(fields: [courierId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  @@unique([commandId, courierId])
-  @@index([courierId, status])
+  // ----------------------------------------------------------
+  // Relaciones
+  // ----------------------------------------------------------
+
+  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId], references: [id], onDelete: Restrict)
+
+  /// Solicitud logística a la que pertenece esta entrega.
+  command DeliveryCommandV2 @relation(fields: [commandId], references: [id], onDelete: Cascade)
+
+  /// Cadete actualmente responsable.
+  activeCourier Courier? @relation("ActiveStopCourier", fields: [activeCourierId], references: [id], onDelete: SetNull)
+
+  /// Historial de asignaciones de esta entrega.
+  assignments StopAssignment[]
+
+  /// Historial de modificaciones del destino.
+  destinationHistory DeliveryStopDestinationHistory[]
+
+  /// Historial de participación en diferentes rutas.
+  routeAssignments CourierRouteStop[]
+
+  // Consultas por empresa y estado.
+  @@index([deliveryCompanyId, status, createdAt])
+  // Consultas por empresa y cadete.
+  @@index([deliveryCompanyId, activeCourierId, status])
+  // Consultas de destinos pendientes de confirmar.
+  @@index([deliveryCompanyId, destinationStatus])
+  // Consultas de destinos de una solicitud.
   @@index([commandId, status])
 }
 
-model Courier {
-  id                 String        @id @default(cuid())
-  courierNumber      Int           @unique @default(autoincrement())
-  dni                String        @unique
-  passwordHash       String
-  mustChangePassword Boolean       @default(true)
-  fullName           String
-  phone              String?
-  vehicleType        VehicleType   @default(MOTORCYCLE)
-  status             CourierStatus @default(ACTIVE)
-  isAvailable        Boolean       @default(true)
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
+// ============================================================
+// DELIVERY STOP DESTINATION HISTORY
+//
+// Conserva el historial de direcciones de una entrega.
+//
+// Es especialmente importante porque una solicitud puede
+// crearse sin destino y el cadete puede completarlo después.
+//
+// También permite auditar correcciones de dirección.
+//
+// Ejemplo:
+// Dirección anterior: null
+// Dirección nueva: San Martín 810
+// Actor: COURIER
+//
+// Cada modificación relevante genera un registro.
+// No se debe sobrescribir el historial anterior.
+// ============================================================
 
+model DeliveryStopDestinationHistory {
+  id     String @id @default(uuid())
+  stopId String
+
+  /// Datos del destino antes de la modificación.
+  previousAddress   String?
+  previousLatitude  Float?
+  previousLongitude Float?
+
+  /// Datos del destino después de la modificación.
+  newAddress   String
+  newLatitude  Float?
+  newLongitude Float?
+
+  /// Quién informó o modificó el destino.
+  actorType ActorType
+  actorId   String?
+
+  /// Motivo de la modificación, si corresponde.
+  reason String?
+
+  createdAt DateTime @default(now())
+
+  stop DeliveryStop @relation(fields: [stopId], references: [id], onDelete: Cascade)
+
+  @@index([stopId, createdAt])
+}
+
+// ============================================================
+// COURIER ROUTE
+//
+// Representa un RECORRIDO asignado a un cadete.
+//
+// Una ruta puede contener entregas de distintos Commands,
+// incluso de distintos comercios.
+//
+// Ejemplo:
+//
+// Command A:
+//   - Stop 1
+//   - Stop 2
+//
+// Command B:
+//   - Stop 3
+//
+// Una ruta puede organizar:
+//   1. Stop 3
+//   2. Stop 1
+//   3. Stop 2
+//
+// La ruta pertenece a un único cadete.
+//
+// No almacena directamente las Stops.
+// Utiliza CourierRouteStop para establecer la relación
+// y el orden de visita.
+//
+// Las rutas anteriores pueden conservarse como historial.
+// ============================================================
+
+model CourierRoute {
+  id        String             @id @default(uuid())
+  courierId String
+  status    CourierRouteStatus @default(DRAFT)
+
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Cadete responsable de realizar este recorrido.
+  courier Courier @relation(fields: [courierId], references: [id], onDelete: Restrict)
+
+  /// Entregas incluidas en esta ruta y su orden.
+  stops CourierRouteStop[]
+
+  @@index([courierId, status])
+  @@index([status, createdAt])
+}
+
+// ============================================================
+// COURIER ROUTE STOP
+//
+// Modelo intermedio entre CourierRoute y DeliveryStop.
+//
+// Su responsabilidad es indicar:
+//
+// 1. A qué ruta pertenece una entrega.
+// 2. En qué posición debe visitarse.
+//
+// La secuencia pertenece a esta relación y no a DeliveryStop,
+// porque una misma entrega puede formar parte de diferentes
+// rutas a lo largo del tiempo.
+//
+// Ejemplo:
+//
+// Ruta A:
+//   Stop 1 -> sequence 1
+//   Stop 2 -> sequence 2
+//   Stop 3 -> sequence 3
+//
+// Si posteriormente se crea otra ruta:
+//
+// Ruta B:
+//   Stop 3 -> sequence 1
+//   Stop 1 -> sequence 2
+//
+// La entrega no necesita modificarse.
+//
+// Una Stop no puede repetirse dentro de la misma ruta
+// y dos Stops no pueden tener la misma posición en una ruta.
+// ============================================================
+
+model CourierRouteStop {
+  id String @id @default(uuid())
+
+  routeId String
+  stopId  String
+
+  /// Orden de visita dentro de esta ruta.
+  sequence Int
+
+  route CourierRoute @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  stop DeliveryStop @relation(fields: [stopId], references: [id], onDelete: Restrict)
+
+  @@unique([routeId, stopId])
+  @@unique([routeId, sequence])
+  @@index([stopId])
+}
+
+// ============================================================
+// STOP ASSIGNMENT
+//
+// Historial de asignaciones de cadetes a entregas.
+//
+// Una Stop puede ser asignada a un cadete, liberada y
+// posteriormente asignada a otro.
+//
+// No se sobrescribe el historial anterior.
+//
+// activeCourierId de DeliveryStop representa al responsable
+// actual, mientras que StopAssignment conserva todas las
+// asignaciones históricas.
+//
+// IMPORTANTE:
+// La aplicación debe garantizar que una Stop no tenga
+// dos asignaciones activas simultáneamente.
+// Esta regla debe protegerse mediante transacciones y,
+// si utilizamos PostgreSQL, un índice único parcial.
+// ============================================================
+
+model StopAssignment {
+  id        String @id @default(uuid())
+  stopId    String
+  courierId String
+
+  status StopAssignmentStatus @default(ASSIGNED)
+
+  // ----------------------------------------------------------
+  // Auditoría de la asignación
+  // ----------------------------------------------------------
+
+  /// Actor que realizó la asignación.
+  assignedByType ActorType?
+  assignedById   String?
+
+  /// Motivo por el que se liberó la asignación.
+  releaseReason String?
+
+  assignedAt DateTime  @default(now())
+  acceptedAt DateTime?
+  releasedAt DateTime?
+
+  // ----------------------------------------------------------
   // Relaciones
-  assignments        DeliveryCommandAssignment[]
+  // ----------------------------------------------------------
 
+  stop DeliveryStop @relation(fields: [stopId], references: [id], onDelete: Cascade)
+
+  courier Courier @relation(fields: [courierId], references: [id], onDelete: Restrict)
+
+  @@index([stopId, status])
+  @@index([courierId, status])
+}
+
+// ============================================================
+// COURIER
+//
+// Representa a un cadete que trabaja dentro de la operación
+// logística de Hunay.
+//
+// Contiene sus datos de acceso, identificación, vehículo
+// y estado administrativo.
+//
+// Un cadete puede tener:
+// - Muchas asignaciones históricas.
+// - Varias rutas históricas.
+// - Una o varias entregas actualmente asignadas,
+//   según las reglas operativas del sistema.
+// ============================================================
+
+model Courier {
+  id String @id @default(cuid())
+
+  // Empresa a la que pertenece actualmente.
+  deliveryCompanyId String
+
+  /// Número interno identificador del cadete.
+  courierNumber Int @unique @default(autoincrement())
+
+  /// Documento de identidad.
+  dni String @unique
+
+  /// Contraseña almacenada mediante hash seguro.
+  passwordHash String
+
+  /// Obliga al cadete a cambiar su contraseña inicial.
+  mustChangePassword Boolean @default(true)
+
+  fullName    String
+  phone       String?
+  vehicleType VehicleType @default(MOTORCYCLE)
+
+  /// Estado administrativo del cadete.
+  status CourierStatus @default(ACTIVE)
+
+  /// Disponibilidad operativa actual.
+  isAvailable Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // ----------------------------------------------------------
+  // Relaciones
+  // ----------------------------------------------------------
+
+  /// Entregas de las que es actualmente responsable.
+  activeStops DeliveryStop[] @relation("ActiveStopCourier")
+
+  /// Historial completo de sus asignaciones.
+  assignments StopAssignment[]
+
+  /// Historial de recorridos que tiene o tuvo asignados.
+  routes CourierRoute[]
+
+    /// Nodo donde se encuentra actualmente.
+  /// Es null mientras está trasladándose o no tiene ubicación asignada.
+  currentNodeId String?
+
+  /// Nodo al que se está trasladando.
+  /// Es null cuando no está en tránsito.
+  targetNodeId String?
+
+  /// Última señal recibida del cadete (heartbeat).
+  lastSeenAt DateTime?
+
+  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId], references: [id], onDelete: Restrict)
+
+  @@index([deliveryCompanyId, status, currentNodeId])
+  @@index([deliveryCompanyId, status, targetNodeId])
+  @@index([lastSeenAt])
   @@index([status, isAvailable])
 }

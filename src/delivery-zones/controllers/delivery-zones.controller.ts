@@ -98,13 +98,15 @@ export class DeliveryZonesController {
       lon1: number;
       lat2: number;
       lon2: number;
+      conditions: PricingConditions;
     },
   ) {
-    return this.deliveryPriceCalculatorKmService.getDistanceKmWithCache(
+    return this.deliveryPriceCalculatorKmService.calculateFromCoordinates(
       cal.lat1,
       cal.lon1,
       cal.lat2,
       cal.lon2,
+      cal.conditions,
     );
   }
 

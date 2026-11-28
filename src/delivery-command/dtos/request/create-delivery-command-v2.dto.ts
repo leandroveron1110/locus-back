@@ -1,22 +1,54 @@
-// create-delivery-command-v2.dto.ts
-import { IsString, IsOptional, IsNumber, IsBoolean, IsEnum, IsInt, Min } from 'class-validator';
 
-export enum DeliveryCommandActionV2 {
-  QUOTE = 'QUOTE',
-  DISPATCH = 'DISPATCH',
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsEnum,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
+import { CommandSource } from 'src/cores/delivery-command-core/public';
+
+export class CreateDeliveryStopDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  destinationAddress?: string;
+
+  @IsOptional()
+  @IsNumber()
+  destinationLatitude?: number;
+
+  @IsOptional()
+  @IsNumber()
+  destinationLongitude?: number;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class CreateDeliveryCommandDtoV2 {
+  // Datos del Command
+  @IsEnum(CommandSource)
+  source: CommandSource;
+  
   @IsString()
-  businessId: string;
+  deliveryCompanyId!: string;
+
+  @IsOptional()
+  @IsString()
+  businessId?: string;
+
+  @IsOptional()
+  @IsString()
+  logisticsOriginId?: string;
 
   @IsOptional()
   @IsString()
   orderId?: string;
-
-  @IsOptional()
-  @IsEnum(DeliveryCommandActionV2)
-  action?: DeliveryCommandActionV2;
 
   @IsOptional()
   @IsString()
@@ -36,44 +68,19 @@ export class CreateDeliveryCommandDtoV2 {
 
   @IsOptional()
   @IsString()
-  destinationAddress?: string;
-
-  @IsOptional()
-  @IsNumber()
-  destinationLatitude?: number;
-
-  @IsOptional()
-  @IsNumber()
-  destinationLongitude?: number;
-
-  @IsOptional()
-  @IsString()
-  zoneId?: string;
+  nodeId?: string;
 
   @IsOptional()
   @IsString()
   notes?: string;
 
   @IsOptional()
-  @IsInt()
-  quotedCost?: number;
+  @IsString()
+  externalId?: string;
 
-  @IsOptional()
-  @IsInt()
-  paymentAmount?: number;
-
-  // --- NUEVAS PROPIEDADES V2 ---
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  requiredCouriers?: number; // Cuántos cadetes necesita (por defecto 1)
-
-  @IsOptional()
-  @IsInt()
-  assignedCouriers?: number;
-
-  @IsOptional()
-  @IsBoolean()
-  isShareable?: boolean;     // Si se puede combinar con otro pedido en la misma moto
+  // Datos de las Stops
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateDeliveryStopDto)
+  stops: CreateDeliveryStopDto[];
 }

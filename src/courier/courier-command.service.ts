@@ -38,6 +38,7 @@ export class CourierCommandService {
     try {
       return await this.prisma.courier.create({
         data: {
+          deliveryCompanyId: dto.deliveryCompanyId,
           dni: dto.dni.trim(),
           passwordHash,
           mustChangePassword: true,

@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  BadRequestException,
-  Inject,
-} from '@nestjs/common';
+import { Injectable, BadRequestException, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -11,20 +7,11 @@ import { PrismaService } from 'src/prisma/prisma.service';
 // TYPES
 // ==========================================
 
-export type DemandLevel =
-  | 'NORMAL'
-  | 'ELEVATED'
-  | 'HIGH'
-  | 'CRITICAL';
+export type DemandLevel = 'NORMAL' | 'ELEVATED' | 'HIGH' | 'CRITICAL';
 
-export type WeatherLevel =
-  | 'NORMAL'
-  | 'ADVERSE'
-  | 'VERY_ADVERSE';
+export type WeatherLevel = 'NORMAL' | 'ADVERSE' | 'VERY_ADVERSE';
 
-export type DistanceCalculationMethod =
-  | 'OSRM'
-  | 'HAVERSINE';
+export type DistanceCalculationMethod = 'OSRM' | 'HAVERSINE';
 
 export interface PricingSegment {
   untilKm: number | null;
@@ -88,9 +75,7 @@ export interface PricingConditions {
   serviceSuspended: boolean;
 }
 
-export type PricingSource =
-  | 'BUSINESS_AGREEMENT'
-  | 'DEFAULT';
+export type PricingSource = 'BUSINESS_AGREEMENT' | 'DEFAULT';
 
 /**
  * Resultado de la obtención de distancia.
@@ -219,26 +204,28 @@ export const DEFAULT_OPERATIONAL_CONFIG: OperationalConfig = {
  * Este objeto lo administra la mensajería.
  * No es una configuración editable por el negocio.
  */
-const HARDCODED_BUSINESS_PRICING_AGREEMENTS:
-  Record<string, BusinessPricingAgreement> = {
-    // 'ID_DEL_NEGOCIO': {
-    //   version: 'agreement-1',
-    //   baseDistanceKm: 2,
-    //   basePrice: 2800,
-    //   segments: [
-    //     {
-    //       untilKm: 5,
-    //       incrementKm: 0.5,
-    //       incrementPrice: 300,
-    //     },
-    //     {
-    //       untilKm: null,
-    //       incrementKm: 0.5,
-    //       incrementPrice: 300,
-    //     },
-    //   ],
-    // },
-  };
+const HARDCODED_BUSINESS_PRICING_AGREEMENTS: Record<
+  string,
+  BusinessPricingAgreement
+> = {
+  // 'ID_DEL_NEGOCIO': {
+  //   version: 'agreement-1',
+  //   baseDistanceKm: 2,
+  //   basePrice: 2800,
+  //   segments: [
+  //     {
+  //       untilKm: 5,
+  //       incrementKm: 0.5,
+  //       incrementPrice: 300,
+  //     },
+  //     {
+  //       untilKm: null,
+  //       incrementKm: 0.5,
+  //       incrementPrice: 300,
+  //     },
+  //   ],
+  // },
+};
 
 // ==========================================
 // SERVICE
@@ -249,8 +236,7 @@ export class DeliveryPriceCalculatorKmService {
   private readonly LONG_TTL = 15552000000; // 6 meses
 
   private readonly OSRM_URL =
-    process.env.OSRM_URL ||
-    'https://router.project-osrm.org';
+    process.env.OSRM_URL || 'https://router.project-osrm.org';
 
   /**
    * Ajuste aplicado exclusivamente cuando OSRM no está disponible
@@ -285,57 +271,42 @@ export class DeliveryPriceCalculatorKmService {
     this.validateCoordinates(clientLat, clientLng);
 
     // 2. Obtener configuración comercial del negocio.
-    const {
-      config,
-      pricingSource,
-    } = this.getPricingConfigForBusiness(businessId);
+    const { config, pricingSource } =
+      this.getPricingConfigForBusiness(businessId);
 
     // 3. Validar configuración.
     this.validatePricingConfig(config);
 
     // 4. Obtener configuración operativa.
-    const operationalConfig =
-      DEFAULT_OPERATIONAL_CONFIG;
+    const operationalConfig = DEFAULT_OPERATIONAL_CONFIG;
 
     // 5. Obtener ubicación del negocio.
-    const storeCoords =
-      await this.getStoreCoords(storeAddressId);
+    const storeCoords = await this.getStoreCoords(storeAddressId);
 
     // 6. Calcular distancia y conservar su procedencia.
-    const distanceResult =
-      await this.getDistanceKmWithCache(
-        storeCoords.lat,
-        storeCoords.lng,
-        clientLat,
-        clientLng,
-      );
+    const distanceResult = await this.getDistanceKmWithCache(
+      storeCoords.lat,
+      storeCoords.lng,
+      clientLat,
+      clientLng,
+    );
 
     // No redondeamos la distancia.
     // Si se utilizó Haversine, distanceKm ya incluye los 500 m.
     const distanceKm = distanceResult.distanceKm;
 
     // 7. Validar cobertura operativa usando la distancia efectiva.
-    if (
-      distanceKm >
-      operationalConfig.maxOperationalKm
-    ) {
+    if (distanceKm > operationalConfig.maxOperationalKm) {
       throw new BadRequestException(
         'Destino fuera de nuestra zona de cobertura operativa.',
       );
     }
 
     // 8. Calcular tarifa base con distancia real.
-    const basePrice = this.evaluateBasePricing(
-      distanceKm,
-      config,
-    );
+    const basePrice = this.evaluateBasePricing(distanceKm, config);
 
     // 9. Aplicar adicionales dinámicos.
-    const pricing = this.evaluateDynamicPricing(
-      basePrice,
-      conditions,
-      config,
-    );
+    const pricing = this.evaluateDynamicPricing(basePrice, conditions, config);
 
     // 10. Construir resultado.
     const result: PricingResult = {
@@ -355,8 +326,7 @@ export class DeliveryPriceCalculatorKmService {
       weatherLevel: conditions.weatherLevel,
       weatherPercentage: pricing.weatherPercentage,
 
-      appliedAdditionalPercentage:
-        pricing.appliedAdditionalPercentage,
+      appliedAdditionalPercentage: pricing.appliedAdditionalPercentage,
 
       pricingSource,
       configVersion: config.version,
@@ -372,6 +342,81 @@ export class DeliveryPriceCalculatorKmService {
       clientCoords: {
         lat: clientLat,
         lng: clientLng,
+      },
+    };
+  }
+
+  async calculateFromCoordinates(
+    originLat: number,
+    originLng: number,
+    destinationLat: number,
+    destinationLng: number,
+    conditions: PricingConditions,
+    config: DynamicPricingConfig = DEFAULT_PRICING_CONFIG,
+  ) {
+    // 1. Validar coordenadas.
+    this.validateCoordinates(originLat, originLng);
+    this.validateCoordinates(destinationLat, destinationLng);
+
+    // 2. Validar configuración comercial.
+    this.validatePricingConfig(config);
+
+    // 3. Obtener configuración operativa.
+    const operationalConfig = DEFAULT_OPERATIONAL_CONFIG;
+
+    // 4. Calcular distancia y conservar su procedencia.
+    const distanceResult = await this.getDistanceKmWithCache(
+      originLat,
+      originLng,
+      destinationLat,
+      destinationLng,
+    );
+
+    const distanceKm = distanceResult.distanceKm;
+
+    // 5. Validar cobertura operativa.
+    if (distanceKm > operationalConfig.maxOperationalKm) {
+      throw new BadRequestException(
+        'Destino fuera de nuestra zona de cobertura operativa.',
+      );
+    }
+
+    // 6. Calcular tarifa base.
+    const basePrice = this.evaluateBasePricing(distanceKm, config);
+
+    // 7. Aplicar adicionales dinámicos.
+    const pricing = this.evaluateDynamicPricing(basePrice, conditions, config);
+
+    // 8. Construir resultado.
+    return {
+      price: pricing.finalPrice,
+      basePrice,
+
+      distanceKm,
+      measuredDistanceKm: distanceResult.measuredDistanceKm,
+      distanceCalculationMethod: distanceResult.method,
+      distanceAdjustmentKm: distanceResult.adjustmentKm,
+
+      demandLevel: conditions.demandLevel,
+      demandPercentage: pricing.demandPercentage,
+
+      weatherLevel: conditions.weatherLevel,
+      weatherPercentage: pricing.weatherPercentage,
+
+      appliedAdditionalPercentage: pricing.appliedAdditionalPercentage,
+
+      configVersion: config.version,
+
+      calculatedAt: new Date(),
+
+      originCoords: {
+        lat: originLat,
+        lng: originLng,
+      },
+
+      destinationCoords: {
+        lat: destinationLat,
+        lng: destinationLng,
       },
     };
   }
@@ -394,16 +439,11 @@ export class DeliveryPriceCalculatorKmService {
    * El resto del servicio no necesita conocer
    * de dónde proviene la configuración.
    */
-  private getPricingConfigForBusiness(
-    businessId: string,
-  ): {
+  private getPricingConfigForBusiness(businessId: string): {
     config: DynamicPricingConfig;
     pricingSource: PricingSource;
   } {
-    const agreement =
-      HARDCODED_BUSINESS_PRICING_AGREEMENTS[
-        businessId
-      ];
+    const agreement = HARDCODED_BUSINESS_PRICING_AGREEMENTS[businessId];
 
     // Si existe un acuerdo particular,
     // se utiliza su tarifa base.
@@ -416,9 +456,7 @@ export class DeliveryPriceCalculatorKmService {
         baseDistanceKm: agreement.baseDistanceKm,
         basePrice: agreement.basePrice,
 
-        segments: agreement.segments.map(
-          (segment) => ({ ...segment }),
-        ),
+        segments: agreement.segments.map((segment) => ({ ...segment })),
       };
 
       return {
@@ -440,10 +478,9 @@ export class DeliveryPriceCalculatorKmService {
         ...DEFAULT_PRICING_CONFIG.weather,
       },
 
-      segments:
-        DEFAULT_PRICING_CONFIG.segments.map(
-          (segment) => ({ ...segment }),
-        ),
+      segments: DEFAULT_PRICING_CONFIG.segments.map((segment) => ({
+        ...segment,
+      })),
     };
 
     return {
@@ -460,10 +497,7 @@ export class DeliveryPriceCalculatorKmService {
     distanceKm: number,
     config: DynamicPricingConfig,
   ): number {
-    if (
-      !Number.isFinite(distanceKm) ||
-      distanceKm < 0
-    ) {
+    if (!Number.isFinite(distanceKm) || distanceKm < 0) {
       throw new BadRequestException(
         'Distancia inválida para calcular el envío',
       );
@@ -488,8 +522,7 @@ export class DeliveryPriceCalculatorKmService {
       }
 
       // Incremento proporcional a la distancia real.
-      const pricePerKm =
-        segment.incrementPrice / segment.incrementKm;
+      const pricePerKm = segment.incrementPrice / segment.incrementKm;
 
       currentPrice += distanceInSegment * pricePerKm;
 
@@ -545,37 +578,25 @@ export class DeliveryPriceCalculatorKmService {
       );
     }
 
-    const demandPercentage =
-      config.demand[conditions.demandLevel];
+    const demandPercentage = config.demand[conditions.demandLevel];
 
-    const weatherPercentage =
-      config.weather[conditions.weatherLevel];
+    const weatherPercentage = config.weather[conditions.weatherLevel];
 
     // Los adicionales se suman, no se multiplican.
-    const appliedAdditionalPercentage =
-      Math.min(
-        demandPercentage + weatherPercentage,
-        config.maxAdditionalPercentage,
-      );
+    const appliedAdditionalPercentage = Math.min(
+      demandPercentage + weatherPercentage,
+      config.maxAdditionalPercentage,
+    );
 
     // Aplicar adicionales sobre la tarifa base.
-    const calculatedPrice =
-      basePrice *
-      (1 + appliedAdditionalPercentage / 100);
+    const calculatedPrice = basePrice * (1 + appliedAdditionalPercentage / 100);
 
     // Se redondea el IMPORTE, no la distancia.
     const finalPrice =
-      Math.round(
-        calculatedPrice / config.roundingUnit,
-      ) * config.roundingUnit;
+      Math.round(calculatedPrice / config.roundingUnit) * config.roundingUnit;
 
-    if (
-      !Number.isFinite(finalPrice) ||
-      finalPrice <= 0
-    ) {
-      throw new BadRequestException(
-        'Error al evaluar el precio dinámico',
-      );
+    if (!Number.isFinite(finalPrice) || finalPrice <= 0) {
+      throw new BadRequestException('Error al evaluar el precio dinámico');
     }
 
     return {
@@ -590,9 +611,7 @@ export class DeliveryPriceCalculatorKmService {
   // CONFIGURATION VALIDATION
   // ==========================================
 
-  private validatePricingConfig(
-    config: DynamicPricingConfig,
-  ): void {
+  private validatePricingConfig(config: DynamicPricingConfig): void {
     if (
       !config ||
       !config.version ||
@@ -600,9 +619,7 @@ export class DeliveryPriceCalculatorKmService {
       config.baseDistanceKm < 0 ||
       !Number.isFinite(config.basePrice) ||
       config.basePrice <= 0 ||
-      !Number.isFinite(
-        config.maxAdditionalPercentage,
-      ) ||
+      !Number.isFinite(config.maxAdditionalPercentage) ||
       config.maxAdditionalPercentage < 0 ||
       !Number.isFinite(config.roundingUnit) ||
       config.roundingUnit <= 0 ||
@@ -610,18 +627,12 @@ export class DeliveryPriceCalculatorKmService {
       !config.demand ||
       !config.weather
     ) {
-      throw new BadRequestException(
-        'Configuración tarifaria inválida',
-      );
+      throw new BadRequestException('Configuración tarifaria inválida');
     }
 
     let previousLimit = config.baseDistanceKm;
 
-    for (
-      let i = 0;
-      i < config.segments.length;
-      i++
-    ) {
+    for (let i = 0; i < config.segments.length; i++) {
       const segment = config.segments[i];
 
       if (
@@ -646,20 +657,14 @@ export class DeliveryPriceCalculatorKmService {
         }
 
         previousLimit = segment.untilKm;
-      } else if (
-        i !== config.segments.length - 1
-      ) {
-        throw new BadRequestException(
-          'El tramo ilimitado debe ser el último',
-        );
+      } else if (i !== config.segments.length - 1) {
+        throw new BadRequestException('El tramo ilimitado debe ser el último');
       }
     }
 
     if (
       config.segments.length === 0 ||
-      config.segments[
-        config.segments.length - 1
-      ].untilKm !== null
+      config.segments[config.segments.length - 1].untilKm !== null
     ) {
       throw new BadRequestException(
         'La configuración debe cubrir todas las distancias mediante un último tramo ilimitado',
@@ -674,35 +679,21 @@ export class DeliveryPriceCalculatorKmService {
       'CRITICAL',
     ];
 
-    const weatherLevels: WeatherLevel[] = [
-      'NORMAL',
-      'ADVERSE',
-      'VERY_ADVERSE',
-    ];
+    const weatherLevels: WeatherLevel[] = ['NORMAL', 'ADVERSE', 'VERY_ADVERSE'];
 
     for (const level of demandLevels) {
       const percentage = config.demand[level];
 
-      if (
-        !Number.isFinite(percentage) ||
-        percentage < 0
-      ) {
-        throw new BadRequestException(
-          'Configuración de demanda inválida',
-        );
+      if (!Number.isFinite(percentage) || percentage < 0) {
+        throw new BadRequestException('Configuración de demanda inválida');
       }
     }
 
     for (const level of weatherLevels) {
       const percentage = config.weather[level];
 
-      if (
-        !Number.isFinite(percentage) ||
-        percentage < 0
-      ) {
-        throw new BadRequestException(
-          'Configuración climática inválida',
-        );
+      if (!Number.isFinite(percentage) || percentage < 0) {
+        throw new BadRequestException('Configuración climática inválida');
       }
     }
   }
@@ -711,10 +702,7 @@ export class DeliveryPriceCalculatorKmService {
   // COORDINATE VALIDATION
   // ==========================================
 
-  private validateCoordinates(
-    latitude: number,
-    longitude: number,
-  ): void {
+  private validateCoordinates(latitude: number, longitude: number): void {
     if (
       !Number.isFinite(latitude) ||
       !Number.isFinite(longitude) ||
@@ -723,9 +711,7 @@ export class DeliveryPriceCalculatorKmService {
       longitude < -180 ||
       longitude > 180
     ) {
-      throw new BadRequestException(
-        'Coordenadas del destino inválidas',
-      );
+      throw new BadRequestException('Coordenadas del destino inválidas');
     }
   }
 
@@ -733,43 +719,33 @@ export class DeliveryPriceCalculatorKmService {
   // STORE COORDINATES
   // ==========================================
 
-  private async getStoreCoords(
-    storeAddressId: string,
-  ): Promise<{
+  private async getStoreCoords(storeAddressId: string): Promise<{
     lat: number;
     lng: number;
   }> {
-    const storeKey =
-      `store_coords:${storeAddressId}`;
+    const storeKey = `store_coords:${storeAddressId}`;
 
-    const cached =
-      await this.cacheManager.get<{
-        lat: number;
-        lng: number;
-      }>(storeKey);
+    const cached = await this.cacheManager.get<{
+      lat: number;
+      lng: number;
+    }>(storeKey);
 
     if (cached) {
       return cached;
     }
 
-    const storeAddress =
-      await this.prisma.address.findUnique({
-        where: {
-          id: storeAddressId,
-        },
-        select: {
-          latitude: true,
-          longitude: true,
-        },
-      });
+    const storeAddress = await this.prisma.address.findUnique({
+      where: {
+        id: storeAddressId,
+      },
+      select: {
+        latitude: true,
+        longitude: true,
+      },
+    });
 
-    if (
-      storeAddress?.latitude == null ||
-      storeAddress?.longitude == null
-    ) {
-      throw new BadRequestException(
-        'Ubicación del negocio no válida',
-      );
+    if (storeAddress?.latitude == null || storeAddress?.longitude == null) {
+      throw new BadRequestException('Ubicación del negocio no válida');
     }
 
     const coords = {
@@ -777,16 +753,9 @@ export class DeliveryPriceCalculatorKmService {
       lng: Number(storeAddress.longitude),
     };
 
-    this.validateCoordinates(
-      coords.lat,
-      coords.lng,
-    );
+    this.validateCoordinates(coords.lat, coords.lng);
 
-    await this.cacheManager.set(
-      storeKey,
-      coords,
-      this.LONG_TTL,
-    );
+    await this.cacheManager.set(storeKey, coords, this.LONG_TTL);
 
     return coords;
   }
@@ -811,17 +780,14 @@ export class DeliveryPriceCalculatorKmService {
       `${lat2.toFixed(6)},${lon2.toFixed(6)}`;
 
     const cached =
-      await this.cacheManager.get<DistanceCalculationResult>(
-        routeKey,
-      );
+      await this.cacheManager.get<DistanceCalculationResult>(routeKey);
 
     if (
       cached &&
       Number.isFinite(cached.distanceKm) &&
       Number.isFinite(cached.measuredDistanceKm) &&
       Number.isFinite(cached.adjustmentKm) &&
-      (cached.method === 'OSRM' ||
-        cached.method === 'HAVERSINE')
+      (cached.method === 'OSRM' || cached.method === 'HAVERSINE')
     ) {
       return cached;
     }
@@ -836,9 +802,7 @@ export class DeliveryPriceCalculatorKmService {
       const response = await fetch(url);
 
       if (!response.ok) {
-        throw new Error(
-          `OSRM HTTP error: ${response.status}`,
-        );
+        throw new Error(`OSRM HTTP error: ${response.status}`);
       }
 
       const data = (await response.json()) as {
@@ -855,14 +819,11 @@ export class DeliveryPriceCalculatorKmService {
         !Number.isFinite(data.routes[0].distance) ||
         data.routes[0].distance < 0
       ) {
-        throw new Error(
-          'Ruta no encontrada en OSRM',
-        );
+        throw new Error('Ruta no encontrada en OSRM');
       }
 
       // OSRM devuelve distancia vial en metros.
-      const measuredDistanceKm =
-        data.routes[0].distance / 1000;
+      const measuredDistanceKm = data.routes[0].distance / 1000;
 
       result = {
         distanceKm: measuredDistanceKm,
@@ -872,9 +833,7 @@ export class DeliveryPriceCalculatorKmService {
       };
     } catch (error) {
       const message =
-        error instanceof Error
-          ? error.message
-          : 'Error desconocido';
+        error instanceof Error ? error.message : 'Error desconocido';
 
       console.warn(
         'OSRM no disponible, aplicando fallback Haversine:',
@@ -882,17 +841,15 @@ export class DeliveryPriceCalculatorKmService {
       );
 
       // Haversine con factor de aproximación urbana 1.3.
-      const measuredDistanceKm =
-        this.calculateHaversineUrbanKm(
-          lat1,
-          lon1,
-          lat2,
-          lon2,
-        );
+      const measuredDistanceKm = this.calculateHaversineUrbanKm(
+        lat1,
+        lon1,
+        lat2,
+        lon2,
+      );
 
       // Adicional de 500 metros exclusivamente para fallback.
-      const adjustmentKm =
-        this.HAVERSINE_ADJUSTMENT_KM;
+      const adjustmentKm = this.HAVERSINE_ADJUSTMENT_KM;
 
       result = {
         measuredDistanceKm,
@@ -902,20 +859,13 @@ export class DeliveryPriceCalculatorKmService {
       };
     }
 
-    if (
-      !Number.isFinite(result.distanceKm) ||
-      result.distanceKm < 0
-    ) {
+    if (!Number.isFinite(result.distanceKm) || result.distanceKm < 0) {
       throw new BadRequestException(
         'No se pudo determinar una distancia válida para el envío',
       );
     }
 
-    await this.cacheManager.set(
-      routeKey,
-      result,
-      this.LONG_TTL,
-    );
+    await this.cacheManager.set(routeKey, result, this.LONG_TTL);
 
     return result;
   }
@@ -932,11 +882,9 @@ export class DeliveryPriceCalculatorKmService {
   ): number {
     const R = 6371;
 
-    const dLat =
-      (lat2 - lat1) * (Math.PI / 180);
+    const dLat = (lat2 - lat1) * (Math.PI / 180);
 
-    const dLon =
-      (lon2 - lon1) * (Math.PI / 180);
+    const dLon = (lon2 - lon1) * (Math.PI / 180);
 
     const a =
       Math.sin(dLat / 2) ** 2 +
@@ -944,12 +892,7 @@ export class DeliveryPriceCalculatorKmService {
         Math.cos(lat2 * (Math.PI / 180)) *
         Math.sin(dLon / 2) ** 2;
 
-    const c =
-      2 *
-      Math.atan2(
-        Math.sqrt(a),
-        Math.sqrt(1 - a),
-      );
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
     // Aproximación urbana, no distancia vial exacta.
     return R * c * 1.3;
@@ -972,15 +915,14 @@ export class DeliveryPriceCalculatorKmService {
     }
 
     // Obtener la dirección del negocio.
-    const storeAddress =
-      await this.prisma.address.findFirst({
-        where: {
-          businessId,
-        },
-        select: {
-          id: true,
-        },
-      });
+    const storeAddress = await this.prisma.address.findFirst({
+      where: {
+        businessId,
+      },
+      select: {
+        id: true,
+      },
+    });
 
     if (!storeAddress) {
       throw new BadRequestException(

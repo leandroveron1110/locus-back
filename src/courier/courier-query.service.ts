@@ -1,12 +1,17 @@
-// courier-query.service.ts
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { CourierStatus, Prisma } from "@prisma/client";
-import { PrismaService } from "../prisma/prisma.service";
+import {
+  Injectable,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { CourierStatus, DeliveryStopStatus, Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 
 const COURIER_SAFE_SELECT = {
   id: true,
   courierNumber: true,
   dni: true,
+  deliveryCompanyId: true,
   mustChangePassword: true,
   fullName: true,
   phone: true,
@@ -16,6 +21,32 @@ const COURIER_SAFE_SELECT = {
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CourierSelect;
+
+const AVAILABLE_STOP_SELECT = {
+  id: true,
+  commandId: true,
+  destinationAddress: true,
+  destinationLatitude: true,
+  destinationLongitude: true,
+  destinationStatus: true,
+  distanceKm: true,
+  quotedCost: true,
+  paymentAmount: true,
+  notes: true,
+  createdAt: true,
+
+  command: {
+    select: {
+      id: true,
+      source: true,
+      originName: true,
+      originAddress: true,
+      originLatitude: true,
+      originLongitude: true,
+      notes: true,
+    },
+  },
+} satisfies Prisma.DeliveryStopSelect;
 
 @Injectable()
 export class CourierQueryService {
@@ -28,7 +59,7 @@ export class CourierQueryService {
     });
 
     if (!courier) {
-      throw new NotFoundException("Cadete no encontrado");
+      throw new NotFoundException('Cadete no encontrado');
     }
 
     return courier;
@@ -37,7 +68,7 @@ export class CourierQueryService {
   async findAll() {
     return this.prisma.courier.findMany({
       select: COURIER_SAFE_SELECT,
-      orderBy: [{ courierNumber: "asc" }],
+      orderBy: [{ courierNumber: 'asc' }],
     });
   }
 
@@ -48,7 +79,63 @@ export class CourierQueryService {
         isAvailable: true,
       },
       select: COURIER_SAFE_SELECT,
-      orderBy: { fullName: "asc" },
+      orderBy: { fullName: 'asc' },
     });
+  }
+
+  // ==================================================
+  // COURIER APP
+  // ==================================================
+
+  async getAvailableStops(input: {
+    courierId: string;
+    companyId: string;
+    nodeId: string;
+  }) {
+    const { courierId, companyId, nodeId } = input;
+    const t0 = performance.now();
+
+    const [courier, stops] = await Promise.all([
+      this.prisma.courier.findFirst({
+        where: {
+          id: courierId,
+          deliveryCompanyId: companyId,
+          status: CourierStatus.ACTIVE,
+          isAvailable: true,
+        },
+        select: { id: true },
+      }),
+      this.prisma.deliveryStop.findMany({
+        where: {
+          deliveryCompanyId: companyId,
+          status: DeliveryStopStatus.PENDING,
+          activeCourierId: null,
+          command: {
+            is: {
+              logisticsNodeId: nodeId,
+            },
+          },
+        },
+        select: AVAILABLE_STOP_SELECT,
+        orderBy: {
+          createdAt: 'asc',
+        },
+      }),
+    ]);
+
+    const t1 = performance.now();
+
+    if (!courier) {
+      throw new ForbiddenException(
+        'El cadete no está habilitado para operar en este nodo',
+      );
+    }
+
+    console.log('[getAvailableStops timing]', {
+      parallelQueriesMs: +(t1 - t0).toFixed(2),
+      count: stops.length,
+    });
+
+    return stops;
   }
 }

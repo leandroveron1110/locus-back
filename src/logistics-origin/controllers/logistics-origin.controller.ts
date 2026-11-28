@@ -1,0 +1,85 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { LogisticsOriginCommand } from '../services/commands/logistics-origin.command';
+import { LogisticsOriginQuery } from '../services/querys/logistics-origin.query';
+import { CreateLogisticsOriginDto, UpdateLogisticsOriginDto } from '../dto/create-logistics-origin.dto';
+import { Public } from 'src/auth/decorators/public.decorator';
+
+
+@Controller('logistics-origin')
+export class LogisticsOriginController {
+  constructor(
+    private readonly command: LogisticsOriginCommand,
+    private readonly query: LogisticsOriginQuery,
+  ) {}
+
+  /**
+   * Crear un origen logístico.
+   */
+  @Post()
+  @Public()
+  async create(
+    @Body() dto: CreateLogisticsOriginDto,
+  ) {
+
+    return this.command.create(dto.deliveryCompanyId, dto);
+  }
+
+  /**
+   * Obtener todos los orígenes de una empresa logística.
+   */
+  @Get()
+  @Public()
+  async findAll() {
+    const deliveryCompanyId = 'REEMPLAZAR_POR_EMPRESA_AUTENTICADA';
+
+    return this.query.findAllByDeliveryCompanyId(deliveryCompanyId);
+  }
+
+  /**
+   * Obtener un origen específico.
+   */
+  @Get(':id')
+  @Public()
+  async findOne(
+    @Param('id') id: string,
+  ) {
+    const deliveryCompanyId = 'REEMPLAZAR_POR_EMPRESA_AUTENTICADA';
+
+    return this.query.findById(id, deliveryCompanyId);
+  }
+
+  /**
+   * Actualizar un origen.
+   */
+  @Patch(':id')
+  @Public()
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateLogisticsOriginDto,
+  ) {
+    const deliveryCompanyId = 'REEMPLAZAR_POR_EMPRESA_AUTENTICADA';
+
+    return this.command.update(id, deliveryCompanyId, dto);
+  }
+
+  /**
+   * Eliminar un origen.
+   */
+  @Delete(':id')
+  @Public()
+  async delete(
+    @Param('id') id: string,
+  ) {
+    const deliveryCompanyId = 'REEMPLAZAR_POR_EMPRESA_AUTENTICADA';
+
+    return this.command.delete(id, deliveryCompanyId);
+  }
+}

@@ -1,0 +1,52 @@
+import { CreateDeliveryCommandInput } from '../inputs/create-delivery-command.input';
+import { DeliveryCommandRepositoryPort } from '../ports/delivery-command.repository.port';
+import { CreateDeliveryCommandRule } from '../domain/rules/create-delivery-command.rule';
+import { LogisticsCommandStatus } from '../domain/enums/delivery-command.enums';
+import { DeliveryCommandCreatedSignal } from '../signals/delivery-command-created.signal';
+
+export class CreateDeliveryCommandService {
+  constructor(private readonly repository: DeliveryCommandRepositoryPort) {}
+
+  async create(
+    input: CreateDeliveryCommandInput,
+  ): Promise<DeliveryCommandCreatedSignal> {
+    // 2. Verificar que la mensajería exista y esté activa.
+    const companyExists = await this.repository.existsActiveCompany(
+      input.deliveryCompanyId,
+    );
+
+    if (!companyExists) {
+      throw new Error('La empresa de mensajería no existe o está inactiva.');
+    }
+
+    CreateDeliveryCommandRule.validate(input);
+
+    const created = await this.repository.create({
+      source: input.source,
+      deliveryCompanyId: input.deliveryCompanyId,
+
+      businessId: input.businessId ?? null,
+      logisticsOriginId: input.logisticsOriginId ?? null,
+      orderId: input.orderId ?? null,
+
+      businessStatus: input.businessStatus ?? null,
+      logisticsStatus: LogisticsCommandStatus.PENDING,
+
+      originName: input.originName?.trim() || null,
+      originAddress: input.originAddress?.trim() || null,
+      originLatitude: input.originLatitude ?? null,
+      originLongitude: input.originLongitude ?? null,
+
+      nodeId: input.nodeId ?? null,
+      notes: input.notes?.trim() || null,
+      externalId: input.externalId?.trim() || null,
+    });
+
+    return new DeliveryCommandCreatedSignal(
+      created.commandId,
+      created.source,
+      created.deliveryCompanyId,
+      created.logisticsStatus,
+    );
+  }
+}

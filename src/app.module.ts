@@ -41,6 +41,8 @@ import { CashRegisterModule } from './cash-register/cash-register.module';
 import { TreasuryAccountModule } from './TreasuryAccount/treasury-account.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { CourierModule } from './courier/courier.module';
+import { LogisticsOriginModule } from './logistics-origin/logistic-origin.module';
+import { LogisticsNodesModule } from './logistics-node/logistics-nodes.module';
 
 
 @Module({
@@ -54,6 +56,8 @@ import { CourierModule } from './courier/courier.module';
       max: 10000,     // Cantidad máxima de elementos en memoria
     }),
     RealtimeModule,
+    LogisticsOriginModule,
+    LogisticsNodesModule,
     CourierModule,
     HealthModule,
     PrismaModule,
