@@ -94,21 +94,27 @@ export class PrismaDeliveryAssignmentRepository
     try {
       return await this.prisma.$transaction(
         async (tx) => {
-          // --------------------------------------------------
-          // 1. Volver a consultar la Stop dentro de la transacción
-          // --------------------------------------------------
-
-          const stop = await tx.deliveryStop.findUnique({
-            where: {
-              id: input.stopId,
-            },
-            select: {
-              id: true,
-              deliveryCompanyId: true,
-              activeCourierId: true,
-              status: true,
-            },
-          });
+          // 1 y 2. Consultar Stop y Courier en paralelo dentro de la tx
+          const [stop, courier] = await Promise.all([
+            tx.deliveryStop.findUnique({
+              where: { id: input.stopId },
+              select: {
+                id: true,
+                deliveryCompanyId: true,
+                activeCourierId: true,
+                status: true,
+              },
+            }),
+            tx.courier.findUnique({
+              where: { id: input.courierId },
+              select: {
+                id: true,
+                deliveryCompanyId: true,
+                status: true,
+                isAvailable: true,
+              },
+            }),
+          ]);
 
           if (!stop) {
             return {
@@ -118,28 +124,11 @@ export class PrismaDeliveryAssignmentRepository
           }
 
           if (stop.deliveryCompanyId !== input.deliveryCompanyId) {
-            console.log("stop", stop.deliveryCompanyId !== input.deliveryCompanyId)
             return {
               success: false,
               reason: 'COMPANY_MISMATCH',
             };
           }
-
-          // --------------------------------------------------
-          // 2. Volver a comprobar el Courier
-          // --------------------------------------------------
-
-          const courier = await tx.courier.findUnique({
-            where: {
-              id: input.courierId,
-            },
-            select: {
-              id: true,
-              deliveryCompanyId: true,
-              status: true,
-              isAvailable: true,
-            },
-          });
 
           if (!courier) {
             return {
@@ -149,15 +138,12 @@ export class PrismaDeliveryAssignmentRepository
           }
 
           if (courier.deliveryCompanyId !== input.deliveryCompanyId) {
-            console.log("courier", courier.deliveryCompanyId !== input.deliveryCompanyId)
             return {
               success: false,
               reason: 'COMPANY_MISMATCH',
             };
           }
 
-          // Si el cadete dejó de estar habilitado entre
-          // la validación del Core y esta transacción.
           if (courier.status !== CourierStatus.ACTIVE || !courier.isAvailable) {
             return {
               success: false,
@@ -165,16 +151,13 @@ export class PrismaDeliveryAssignmentRepository
             };
           }
 
-          // --------------------------------------------------
-          // 3. Intentar reservar la Stop
-          // --------------------------------------------------
-
+          // 3. Reserva atómica condicional de la Stop
           const updated = await tx.deliveryStop.updateMany({
             where: {
               id: input.stopId,
               deliveryCompanyId: input.deliveryCompanyId,
               status: {
-                in: [DeliveryStopStatus.PENDING, DeliveryStopStatus.ACCEPTED]
+                in: [DeliveryStopStatus.PENDING, DeliveryStopStatus.ACCEPTED],
               },
               activeCourierId: null,
             },
@@ -191,17 +174,12 @@ export class PrismaDeliveryAssignmentRepository
             };
           }
 
-          // --------------------------------------------------
-          // 4. Crear el historial de asignación
-          // --------------------------------------------------
-
+          // 4. Registrar historial de asignación
           const assignment = await tx.stopAssignment.create({
             data: {
               stopId: input.stopId,
               courierId: input.courierId,
-
               status: 'ASSIGNED',
-
               assignedByType: input.assignedByType,
               assignedById: input.assignedById,
             },
@@ -211,10 +189,6 @@ export class PrismaDeliveryAssignmentRepository
             },
           });
 
-          // --------------------------------------------------
-          // 5. Resultado
-          // --------------------------------------------------
-
           return {
             success: true,
             assignmentId: assignment.id,
@@ -222,15 +196,12 @@ export class PrismaDeliveryAssignmentRepository
           };
         },
         {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          maxWait: 5000,
+          timeout: 10000,
         },
       );
     } catch (error) {
-      console.log("error assing prima", error)
-      // Prisma P2034:
-      // conflicto de escritura o fallo de serialización.
-      //
-      // La operación no se considera exitosa.
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2034'

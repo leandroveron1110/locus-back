@@ -80,14 +80,14 @@ export class DeliveryCommandsV2Controller {
   async deleteAll() {
     const { count: co } = await this.prisma.deliveryCommandV2.deleteMany();
     const { count: c } = await this.prisma.deliveryStop.deleteMany();
-    const { count: deletCourier } = await this.prisma.courier.deleteMany();
+    // const { count: deletCourier } = await this.prisma.courier.deleteMany();
     const { count: deletAssig } = await this.prisma.stopAssignment.deleteMany();
     const { count: deletLogistic } = await this.prisma.logisticsOrigin.deleteMany();
 
     return {
       deliveryCommandV2: co,
       deliveryStop: c,
-      courier: deletCourier,
+      // courier: deletCourier,
       deletAssig: deletAssig,
       logisticsOrigin: deletLogistic
     };

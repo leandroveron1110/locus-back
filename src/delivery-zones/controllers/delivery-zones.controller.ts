@@ -20,6 +20,7 @@ import {
   DeliveryPriceCalculatorKmService,
   PricingConditions,
 } from '../services/delivery-price-calculator-km.service';
+import { Public } from 'src/auth/decorators/public.decorator';
 
 @Controller('delivery-zones')
 export class DeliveryZonesController {
@@ -90,7 +91,7 @@ export class DeliveryZonesController {
   }
 
   @Post('calculate-distance')
-  @Roles(UserRole.OWNER, UserRole.CLIENT)
+  @Public()
   async distanceKm(
     @Body()
     cal: {

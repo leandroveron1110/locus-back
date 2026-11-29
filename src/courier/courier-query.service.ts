@@ -31,14 +31,22 @@ const AVAILABLE_STOP_SELECT = {
   destinationStatus: true,
   distanceKm: true,
   quotedCost: true,
+  status: true,
   paymentAmount: true,
   notes: true,
   createdAt: true,
+  updatedAt: true,
 
   command: {
     select: {
       id: true,
       source: true,
+      businessId: true,
+      logisticsOriginId: true,
+      orderId: true,
+      logisticsNodeId: true,
+      businessStatus: true,
+      logisticsStatus: true,
       originName: true,
       originAddress: true,
       originLatitude: true,
