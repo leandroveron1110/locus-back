@@ -10,14 +10,17 @@ export class CreateDeliveryCommandService {
   async create(
     input: CreateDeliveryCommandInput,
   ): Promise<DeliveryCommandCreatedSignal> {
+
     // 2. Verificar que la mensajería exista y esté activa.
     const companyExists = await this.repository.existsActiveCompany(
       input.deliveryCompanyId,
     );
 
+
     if (!companyExists) {
       throw new Error('La empresa de mensajería no existe o está inactiva.');
     }
+
 
     CreateDeliveryCommandRule.validate(input);
 
@@ -33,20 +36,22 @@ export class CreateDeliveryCommandService {
       logisticsStatus: LogisticsCommandStatus.PENDING,
 
       originName: input.originName?.trim() || null,
-      originAddress: input.originAddress?.trim() || null,
-      originLatitude: input.originLatitude ?? null,
-      originLongitude: input.originLongitude ?? null,
-
-      nodeId: input.nodeId ?? null,
+      originAddress: input.originAddress?.trim(),
+      originLatitude: input.originLatitude,
+      originLongitude: input.originLongitude,
+      
+      nodeId: input.nodeId?.trim() || null,
       notes: input.notes?.trim() || null,
       externalId: input.externalId?.trim() || null,
     });
 
-    return new DeliveryCommandCreatedSignal(
-      created.commandId,
-      created.source,
-      created.deliveryCompanyId,
-      created.logisticsStatus,
-    );
+    const commandStartEnd = performance.now();
+
+    return {
+      commandId: created.commandId,
+      source: created.source,
+      deliveryCompanyId: created.deliveryCompanyId,
+      logisticsStatus: created.logisticsStatus,
+    };
   }
 }

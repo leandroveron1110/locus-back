@@ -16,6 +16,10 @@ export interface CreateDeliveryStopRecord {
   readonly destinationStatus: DestinationStatus;
   readonly status: DeliveryStopStatus;
 
+  readonly quotedCost?: number;
+  readonly paymentAmount?: number;
+  readonly distanceKm?: number;
+
   readonly notes: string | null;
 }
 

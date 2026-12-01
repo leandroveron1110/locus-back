@@ -17,9 +17,9 @@ export interface CreateDeliveryCommandRecord {
   logisticsStatus: LogisticsCommandStatus;
 
   originName: string | null;
-  originAddress: string | null;
-  originLatitude: number | null;
-  originLongitude: number | null;
+  originAddress: string;
+  originLatitude: number ;
+  originLongitude: number;
 
   nodeId: string | null;
   notes: string | null;

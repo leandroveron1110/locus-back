@@ -1,71 +1,106 @@
-import {
-  CreateDeliveryCommandInput,
-  CreateDeliveryCommandService,
-  UpdateLogisticsStatusService,
-} from 'src/cores/delivery-command-core/public';
+import { CancelDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/cancel-delivery-stop.input';
+import { FailDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/fail-delivery-stop.input';
+import { PickupDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/pickup-delivery-stop.input';
+import { RejectDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/reject-delivery-stop.input';
 import {
   AcceptDeliveryStopInput,
-  CreateDeliveryStopItemInput,
-  CreateDeliveryStopsService,
   DeliverDeliveryStopInput,
-  UpdateDeliveryStopStatusInput,
+  UpdateDeliveryStopDestinationInput,
+  UpdateDeliveryStopDestinationService,
   UpdateDeliveryStopStatusService,
 } from 'src/cores/delivery-stop-core/public';
-import { DeliveryCreationTransactionPort } from 'src/infrastructure/persistence/prisma/delivery/repositories/delivery-creation-transaction.port';
 
+import { DeliveryCreationTransactionPort } from 'src/infrastructure/persistence/prisma/delivery/repositories/delivery-creation-transaction.port';
 
 export class DeliveryStopWorkflow {
   constructor(private readonly transaction: DeliveryCreationTransactionPort) {}
 
-  // Dentro de tu clase Workflow existente:
-  async accept(input: AcceptDeliveryStopInput) {
+  async updateDeliveryStopDestination(
+    input: UpdateDeliveryStopDestinationInput,
+  ) {
     return this.transaction.execute(async (repositories) => {
-      const updateStopStatusService = new UpdateDeliveryStopStatusService(
+      const service = new UpdateDeliveryStopDestinationService(
         repositories.stopRepository,
       );
 
-      const signal = await updateStopStatusService.accept({
-        stopId: input.stopId,
-        deliveryCompanyId: input.deliveryCompanyId,
-      });
+      const signal = await service.update(input);
 
-      // Acá mismo, dentro de la transacción, resolvés el resto si hace falta
-      // (evento del stop, asignación/ruta, estado del command, etc.)
+      return { signal };
+    });
+  }
 
-      return {
-        signal,
-      };
+  async accept(input: AcceptDeliveryStopInput) {
+    return this.transaction.execute(async (repositories) => {
+      const service = new UpdateDeliveryStopStatusService(
+        repositories.stopRepository,
+      );
+
+      const signal = await service.accept(input);
+
+      return { signal };
+    });
+  }
+
+  async reject(input: RejectDeliveryStopInput) {
+    return this.transaction.execute(async (repositories) => {
+      const service = new UpdateDeliveryStopStatusService(
+        repositories.stopRepository,
+      );
+
+      const signal = await service.reject(input);
+
+      return { signal };
+    });
+  }
+
+  async pickup(input: PickupDeliveryStopInput) {
+    return this.transaction.execute(async (repositories) => {
+      const service = new UpdateDeliveryStopStatusService(
+        repositories.stopRepository,
+      );
+
+      const signal = await service.pickup(input);
+
+      return { signal };
     });
   }
 
   async completed(input: DeliverDeliveryStopInput) {
     return this.transaction.execute(async (repositories) => {
-      const updateStopStatusService = new UpdateDeliveryStopStatusService(
+      const service = new UpdateDeliveryStopStatusService(
         repositories.stopRepository,
       );
 
-      const signal = await updateStopStatusService.deliver({
-        stopId: input.stopId,
-        deliveryCompanyId: input.deliveryCompanyId,
-        courierId: input.courierId
-      });
+      const signal = await service.deliver(input);
 
-      const updateLogistSatatus = new UpdateLogisticsStatusService(
-        repositories.commandRepository
-      )
+      // Falta resolver el commandId real antes de actualizar
+      // el estado logístico del DeliveryCommand.
 
-      const isComplet = await updateLogistSatatus.complete({
-        commandId: input.deliveryCompanyId
-      });
+      return { signal };
+    });
+  }
 
+  async fail(input: FailDeliveryStopInput) {
+    return this.transaction.execute(async (repositories) => {
+      const service = new UpdateDeliveryStopStatusService(
+        repositories.stopRepository,
+      );
 
-      // Acá mismo, dentro de la transacción, resolvés el resto si hace falta
-      // (evento del stop, asignación/ruta, estado del command, etc.)
+      const signal = await service.fail(input);
 
-      return {
-        signal,
-        isComplet
-      };
+      return { signal };
+    });
+  }
+
+  async cancel(input: CancelDeliveryStopInput) {
+    return this.transaction.execute(async (repositories) => {
+      const service = new UpdateDeliveryStopStatusService(
+        repositories.stopRepository,
+      );
+
+      const signal = await service.cancel(input);
+
+      return { signal };
     });
   }
 }

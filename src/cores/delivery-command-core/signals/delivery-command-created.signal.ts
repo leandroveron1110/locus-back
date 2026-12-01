@@ -3,15 +3,11 @@ import {
   LogisticsCommandStatus,
 } from '../domain/enums/delivery-command.enums';
 
-export class DeliveryCommandCreatedSignal {
-  constructor(
-    public readonly commandId: string,
-    public readonly source: CommandSource,
-    public readonly deliveryCompanyId: string,
-    public readonly logisticsStatus: LogisticsCommandStatus,
-  ) {
-    Object.freeze(this);
-  }
+export interface DeliveryCommandCreatedSignal {
+  commandId: string;
+  source: CommandSource;
+  deliveryCompanyId: string;
+  logisticsStatus: LogisticsCommandStatus;
 }
 
 export type DeliveryCommandResult<T> =

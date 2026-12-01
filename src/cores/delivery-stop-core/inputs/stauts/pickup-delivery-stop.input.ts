@@ -2,5 +2,5 @@
 export interface PickupDeliveryStopInput {
   readonly stopId: string;
   readonly deliveryCompanyId: string;
-  readonly courierId: string;
+  // readonly courierId: string;
 }

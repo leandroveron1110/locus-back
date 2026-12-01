@@ -286,6 +286,11 @@ async searchBusinesses(dto: SearchBusinessDto): Promise<{
   async searchBusinessesIds(ids: string[]): Promise<{
     data: SearchResultBusiness[];
   }> {
+    // const d = await this.prisma.searchableBusiness.update({
+    //   where: { id: "b32f82e1-7687-40fb-8161-095cb62176da"},
+    //   data: { id: "19093be9-edef-4ea3-bc33-df5e1caaab4e"}
+    // });
+    // console.log(d)
     const businesses = await this.prisma.searchableBusiness.findMany({
       where: {
       id: {

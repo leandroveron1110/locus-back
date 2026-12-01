@@ -54,17 +54,14 @@ export class CreateDeliveryCommandDtoV2 {
   @IsString()
   originName?: string;
 
-  @IsOptional()
   @IsString()
-  originAddress?: string;
+  originAddress!: string;
 
-  @IsOptional()
   @IsNumber()
-  originLatitude?: number;
+  originLatitude!: number;
 
-  @IsOptional()
   @IsNumber()
-  originLongitude?: number;
+  originLongitude!: number;
 
   @IsOptional()
   @IsString()
@@ -84,3 +81,4 @@ export class CreateDeliveryCommandDtoV2 {
   @Type(() => CreateDeliveryStopDto)
   stops: CreateDeliveryStopDto[];
 }
+

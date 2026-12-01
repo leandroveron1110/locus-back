@@ -4,16 +4,13 @@ import {
   Post,
   Body,
   Patch,
-  Param,
   Get,
   Query,
   Delete,
-  DefaultValuePipe,
-  ParseIntPipe,
   BadRequestException,
 } from '@nestjs/common';
 
-import { CreateDeliveryCommandDtoV2 } from '../dtos/request/create-delivery-command-v2.dto';
+import {  CreateDeliveryCommandDtoV2 } from '../dtos/request/create-delivery-command-v2.dto';
 import { Public } from 'src/auth/decorators/public.decorator';
 // import { DeliveryCommandsV2Service } from '../services/command/delivery-command-v2.service';
 // import { DeliveryQueriesV2Service } from '../services/query/delivery-queries-v2.service';
@@ -29,6 +26,7 @@ import {
 } from 'src/cores/delivery-stop-core/public';
 import { ListActiveCommandsDto } from '../services/query/list-active-commands/list-active-commands.dto';
 import { ListActiveCommandsQuery } from '../services/query/list-active-commands/list-active-commands.query';
+import { CreateDeliveryBusinessCommandDtoV2 } from '../dtos/request/create-delivery-business-command-v2.dto';
 
 @Controller('delivery-commands-v2')
 export class DeliveryCommandsV2Controller {
@@ -53,11 +51,26 @@ export class DeliveryCommandsV2Controller {
 
     comand = {
       ...comand,
-      source: 'LOGISTICS_PANEL' as CommandSource,
+      source: CommandSource.LOGISTICS_PANEL,
     };
-    return this.deliveryCommandWorkflow.create({
+    return this.deliveryCommandWorkflow.createByLogistic({
       stops: stops,
       command: comand,
+    });
+  }
+
+  @Post('business')
+  @Public()
+  createBussiness(@Body() dto: CreateDeliveryBusinessCommandDtoV2) {
+    let { stops, ...comand } = dto;
+
+    const comandCreate = {
+      ...comand,
+      source: CommandSource.BUSINESS_APP,
+    };
+    return this.deliveryCommandWorkflow.createByBusiness({
+      stops: stops,
+      command: comandCreate,
     });
   }
 

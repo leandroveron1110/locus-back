@@ -760,6 +760,8 @@ model DeliveryCompany {
   deliveryCommands DeliveryCommandV2[]
   deliveryStops    DeliveryStop[]
   couriers         Courier[]
+  @@index([id])
+
 }
 
 model DeliveryZone {

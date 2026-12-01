@@ -21,7 +21,36 @@ export interface CreateDeliveryCommandWorkflowInput {
 export class DeliveryCommandWorkflow {
   constructor(private readonly transaction: DeliveryCreationTransactionPort) {}
 
-  async create(input: CreateDeliveryCommandWorkflowInput) {
+  async createByLogistic(input: CreateDeliveryCommandWorkflowInput) {
+
+    return this.transaction.execute(async (repositories) => {
+      const transactionStart = performance.now();
+
+      const createCommandService = new CreateDeliveryCommandService(
+        repositories.commandRepository,
+      );
+
+      const createStopsService = new CreateDeliveryStopsService(
+        repositories.stopRepository,
+      );
+
+
+      const command = await createCommandService.create(input.command);
+
+      const stops = await createStopsService.create({
+        commandId: command.commandId,
+        deliveryCompanyId: command.deliveryCompanyId,
+        stops: input.stops,
+      });
+
+      return {
+        command,
+        stops,
+      };
+    });
+  }
+
+  async createByBusiness(input: CreateDeliveryCommandWorkflowInput) {
     const totalStart = performance.now();
 
     return this.transaction.execute(async (repositories) => {

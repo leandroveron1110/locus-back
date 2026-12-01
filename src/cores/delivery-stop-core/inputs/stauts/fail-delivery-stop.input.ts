@@ -2,6 +2,6 @@
 export interface FailDeliveryStopInput {
   readonly stopId: string;
   readonly deliveryCompanyId: string;
-  readonly courierId: string;
+  // readonly courierId: string;
   readonly failureReason: string;
 }

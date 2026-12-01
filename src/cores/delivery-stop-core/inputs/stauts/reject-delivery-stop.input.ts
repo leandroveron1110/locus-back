@@ -2,5 +2,5 @@
 export interface RejectDeliveryStopInput {
   readonly stopId: string;
   readonly deliveryCompanyId: string;
-  readonly courierId: string;
+  // readonly courierId: string;
 }

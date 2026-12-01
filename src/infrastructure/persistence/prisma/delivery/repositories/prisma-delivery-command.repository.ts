@@ -16,6 +16,52 @@ import {
 } from 'src/cores/delivery-command-core/public';
 import { PrismaService } from 'src/prisma/prisma.service';
 
+type GeoPosition = [number, number]; // [lng, lat]
+type GeoRing = GeoPosition[];
+
+type GeoJsonPolygonLike = {
+  type: 'Polygon';
+  coordinates: GeoRing[];
+};
+
+type LogisticsNodeWithPolygon = {
+  id: string;
+  polygon: unknown;
+};
+
+const BORDER_EPS_DEG = 1e-9;
+
+// @Injectable()
+// export class PrismaDeliveryCommandRepository
+//   implements DeliveryCommandRepositoryPort
+// {
+//   private get db() {
+//     return this.tx ?? this.prisma;
+//   }
+
+//   constructor(
+//     private readonly prisma: PrismaService,
+//     private readonly tx?: Prisma.TransactionClient,
+//   ) {}
+
+//   // ... resto de métodos sin cambios
+// }
+
+// type GeoPosition = [number, number]; // [lng, lat]
+// type GeoRing = GeoPosition[];
+
+// type GeoJsonPolygonLike = {
+//   type: 'Polygon';
+//   coordinates: GeoRing[];
+// };
+
+// type LogisticsNodeWithPolygon = {
+//   id: string;
+//   polygon: unknown;
+// };
+
+// const BORDER_EPS_DEG = 1e-9;
+
 @Injectable()
 export class PrismaDeliveryCommandRepository
   implements DeliveryCommandRepositoryPort
@@ -29,24 +75,230 @@ export class PrismaDeliveryCommandRepository
     private readonly tx?: Prisma.TransactionClient,
   ) {}
 
+  parseGeoJsonPolygon(raw: unknown): GeoJsonPolygonLike | null {
+    if (!raw) return null;
+
+    let parsed: unknown = raw;
+    if (typeof raw === 'string') {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+
+    if (typeof parsed !== 'object' || parsed === null) return null;
+
+    const candidate = parsed as { type?: unknown; coordinates?: unknown };
+    if (candidate.type !== 'Polygon' || !Array.isArray(candidate.coordinates)) {
+      return null;
+    }
+
+    return {
+      type: 'Polygon',
+      coordinates: candidate.coordinates as GeoRing[],
+    };
+  }
+
+  isPointOnSegment(
+    x: number,
+    y: number,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    eps = BORDER_EPS_DEG,
+  ): boolean {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const px = x - x1;
+    const py = y - y1;
+
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) {
+      return px * px + py * py <= eps * eps;
+    }
+
+    const cross = px * dy - py * dx;
+    const len = Math.sqrt(lenSq);
+    if (Math.abs(cross) > eps * len) {
+      return false;
+    }
+
+    const dot = px * dx + py * dy;
+    return dot >= -eps * len && dot <= lenSq + eps * len;
+  }
+
+  isPointInRing(latitude: number, longitude: number, ring: GeoRing): boolean {
+    if (!Array.isArray(ring) || ring.length < 3) {
+      return false;
+    }
+
+    let inside = false;
+
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const p1 = ring[j];
+      const p2 = ring[i];
+      if (!p1 || !p2) continue;
+
+      const [x1, y1] = p1; // lng, lat
+      const [x2, y2] = p2; // lng, lat
+
+      if (this.isPointOnSegment(longitude, latitude, x1, y1, x2, y2)) {
+        return true;
+      }
+
+      const intersects =
+        y1 > latitude !== y2 > latitude &&
+        longitude < ((x2 - x1) * (latitude - y1)) / (y2 - y1) + x1;
+
+      if (intersects) {
+        inside = !inside;
+      }
+    }
+
+    return inside;
+  }
+
+  isPointInPolygon(
+    latitude: number,
+    longitude: number,
+    polygon: GeoJsonPolygonLike | null,
+  ): boolean {
+    const rings = polygon?.coordinates;
+    if (!Array.isArray(rings) || rings.length === 0 || !rings[0]?.length) {
+      return false;
+    }
+
+    if (!this.isPointInRing(latitude, longitude, rings[0])) {
+      return false;
+    }
+
+    for (let i = 1; i < rings.length; i++) {
+      const hole = rings[i];
+      if (
+        Array.isArray(hole) &&
+        this.isPointInRing(latitude, longitude, hole)
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private async resolveLogisticsNodeId(
+    latitude: number | null | undefined,
+    longitude: number | null | undefined,
+  ): Promise<string | null> {
+    if (latitude == null || longitude == null) {
+      return null;
+    }
+
+    const nodes: LogisticsNodeWithPolygon[] =
+      await this.db.logisticsNode.findMany({
+        where: {
+          isActive: true,
+        },
+        select: {
+          id: true,
+          polygon: true,
+        },
+      });
+
+    for (const node of nodes) {
+      const polygon = this.parseGeoJsonPolygon(node.polygon);
+      if (this.isPointInPolygon(latitude, longitude, polygon)) {
+        return node.id;
+      }
+    }
+
+    return null;
+  }
+
   async existsActiveCompany(deliveryCompanyId: string): Promise<boolean> {
-    const company = await this.db.deliveryCompany.findFirst({
+    const company = await this.db.deliveryCompany.findUnique({
       where: {
         id: deliveryCompanyId,
-        isActive: true,
       },
       select: {
-        id: true,
+        isActive: true,
       },
     });
 
-    return company !== null;
+    return company?.isActive === true;
   }
 
   async create(
     record: CreateDeliveryCommandRecord,
   ): Promise<CreatedDeliveryCommand> {
-    const commandStart = performance.now();
+
+    if (record.businessId) {
+      const logistics = await this.db.logisticsOrigin.findUnique({
+        where: {
+          businessId: record.businessId,
+        },
+        select: {
+          id: true,
+          logisticsNodeId: true,
+        },
+      });
+
+      if (logistics) {
+        record.logisticsOriginId = record.logisticsOriginId ?? logistics.id;
+
+        if (logistics.logisticsNodeId) {
+          record.nodeId = logistics.logisticsNodeId;
+        } else {
+          const resolvedNodeId = await this.resolveLogisticsNodeId(
+            record.originLatitude,
+            record.originLongitude,
+          );
+
+          await this.db.logisticsOrigin.update({
+            where: { id: logistics.id },
+            data: {
+              address: record.originAddress,
+              latitude: record.originLatitude,
+              longitude: record.originLongitude,
+              logisticsNodeId: resolvedNodeId,
+            },
+          });
+
+          record.nodeId = resolvedNodeId;
+        }
+      } else {
+        const resolvedNodeId = await this.resolveLogisticsNodeId(
+          record.originLatitude,
+          record.originLongitude,
+        );
+
+        const createdOrigin = await this.db.logisticsOrigin.create({
+          data: {
+            address: record.originAddress,
+            latitude: record.originLatitude,
+            longitude: record.originLongitude,
+            name: record.originName || 'sin nombre',
+            businessId: record.businessId,
+            deliveryCompanyId: record.deliveryCompanyId,
+            isActive: true,
+            logisticsNodeId: resolvedNodeId,
+          },
+          select: {
+            id: true,
+            logisticsNodeId: true,
+          },
+        });
+
+        record.logisticsOriginId = createdOrigin.id;
+        record.nodeId = createdOrigin.logisticsNodeId;
+      }
+    } else if (!record.nodeId) {
+      record.nodeId = await this.resolveLogisticsNodeId(
+        record.originLatitude,
+        record.originLongitude,
+      );
+    }
 
     const command = await this.db.deliveryCommandV2.create({
       data: {
@@ -55,16 +307,12 @@ export class PrismaDeliveryCommandRepository
         businessId: record.businessId,
         logisticsOriginId: record.logisticsOriginId,
         orderId: record.orderId,
-
         businessStatus: record.businessStatus as PrismaBusinessStatus | null,
-
         logisticsStatus: record.logisticsStatus as PrismaLogisticsStatus,
-
         originName: record.originName,
         originAddress: record.originAddress,
         originLatitude: record.originLatitude,
         originLongitude: record.originLongitude,
-
         logisticsNodeId: record.nodeId,
         notes: record.notes,
         externalId: record.externalId,
@@ -77,11 +325,6 @@ export class PrismaDeliveryCommandRepository
       },
     });
 
-    const commandEnd = performance.now();
-
-    console.log("prisma, create command", {
-      commandMs: commandEnd - commandStart,
-    })
 
     return {
       commandId: command.id,

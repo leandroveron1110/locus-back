@@ -1,47 +1,119 @@
-// delivery-commands.controller.ts
+
 import {
   Controller,
-  Post,
-  Body,
   Patch,
   Param,
-  Get,
-  Query,
-  Delete,
-  DefaultValuePipe,
-  ParseIntPipe,
+  Body,
 } from '@nestjs/common';
-import { DeliveryCommandStatusX, DeliveryCommandTypeX } from '@prisma/client';
-import { DeliveryCommandsService } from '../services/command/delivery-command.service';
-import { DeliveryQueriesService } from '../services/query/delivery-queries.service';
-import {
-  CreateDeliveryCommandDto,
-  FindDeliveryCommandsDto,
-} from '../dtos/request/create-delivery-command.dto';
+
 import { Public } from 'src/auth/decorators/public.decorator';
 import { DeliveryStopWorkflow } from 'src/orchestrators/delivery-stop/delivery-stop';
-import { DeliverDeliveryStopInput } from 'src/cores/delivery-stop-core/public';
+
+import {
+  DeliverDeliveryStopInput,
+  UpdateDeliveryStopDestinationInput,
+} from 'src/cores/delivery-stop-core/public';
+import { FailDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/fail-delivery-stop.input';
 
 @Controller('delivery-stop')
-export class DeliveryCommandsController {
-  constructor(private readonly deliveryStop: DeliveryStopWorkflow) {}
+export class DeliveryStopsController {
+  constructor(
+    private readonly deliveryStop: DeliveryStopWorkflow,
+  ) {}
 
-  // la mensajeria acepta el vaije
-  @Patch(':id/base/accept/idDeliveryStop')
+  // --------------------------------------------------
+  // ACCEPT
+  // --------------------------------------------------
+
+  @Patch(':id/base/accept/:stopId')
   @Public()
   baseAcceptDispatch(
     @Param('id') id: string,
-    @Param('idDeliveryStop') stopId: string,
+    @Param('stopId') stopId: string,
   ) {
     return this.deliveryStop.accept({
       deliveryCompanyId: id,
-      stopId: stopId,
+      stopId,
     });
   }
 
-  @Patch('base/in-completed')
+  // --------------------------------------------------
+  // REJECT
+  // --------------------------------------------------
+
+  @Patch(':id/base/reject/:stopId')
   @Public()
-  baseSetComplet(@Body() dto: DeliverDeliveryStopInput) {
+  baseRejectDispatch(
+    @Param('id') id: string,
+    @Param('stopId') stopId: string,
+  ) {
+    return this.deliveryStop.reject({
+      deliveryCompanyId: id,
+      stopId,
+    });
+  }
+
+  // --------------------------------------------------
+  // PICKUP
+  // --------------------------------------------------
+
+  @Patch(':id/base/pickup/:stopId')
+  @Public()
+  basePickupDispatch(
+    @Param('id') id: string,
+    @Param('stopId') stopId: string,
+  ) {
+    return this.deliveryStop.pickup({
+      deliveryCompanyId: id,
+      stopId,
+    });
+  }
+
+  @Patch('destination')
+  @Public()
+  updateDeliveryStopDestination(
+    @Body() payload: UpdateDeliveryStopDestinationInput,
+  ) {
+    return this.deliveryStop.updateDeliveryStopDestination(payload);
+  }
+
+  // --------------------------------------------------
+  // DELIVER
+  // --------------------------------------------------
+
+  @Patch('base/completed')
+  @Public()
+  baseSetCompleted(
+    @Body() dto: DeliverDeliveryStopInput,
+  ) {
     return this.deliveryStop.completed(dto);
+  }
+
+  // --------------------------------------------------
+  // FAIL
+  // --------------------------------------------------
+
+  @Patch('base/failed')
+  @Public()
+  baseSetFailed(
+    @Body() dto: FailDeliveryStopInput,
+  ) {
+    return this.deliveryStop.fail(dto);
+  }
+
+  // --------------------------------------------------
+  // CANCEL
+  // --------------------------------------------------
+
+  @Patch(':id/base/cancel/:stopId')
+  @Public()
+  baseCancelDispatch(
+    @Param('id') id: string,
+    @Param('stopId') stopId: string,
+  ) {
+    return this.deliveryStop.cancel({
+      deliveryCompanyId: id,
+      stopId,
+    });
   }
 }

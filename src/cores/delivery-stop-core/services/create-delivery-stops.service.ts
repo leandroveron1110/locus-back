@@ -26,6 +26,10 @@ export class CreateDeliveryStopsService {
       destinationLatitude: stop.destinationLatitude ?? null,
       destinationLongitude: stop.destinationLongitude ?? null,
 
+      quotedCost: stop.quotedCost,
+      paymentAmount: stop.paymentAmount,
+      distanceKm: stop.distanceKm,
+
       destinationStatus: DestinationStatus.PENDING,
       status: DeliveryStopStatus.PENDING,
 

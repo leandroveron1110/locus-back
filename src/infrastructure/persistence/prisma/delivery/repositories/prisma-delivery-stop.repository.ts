@@ -42,6 +42,7 @@ export class PrismaDeliveryStopRepository
       return [];
     }
 
+
     const created = await this.db.deliveryStop.createManyAndReturn({
       data: records.map((record) => ({
         commandId: record.commandId,
@@ -52,6 +53,10 @@ export class PrismaDeliveryStopRepository
         destinationLongitude: record.destinationLongitude,
 
         destinationStatus: record.destinationStatus as PrismaDestinationStatus,
+
+        distanceKm: record.distanceKm,
+        quotedCost: record.quotedCost,
+        paymentAmount: record.paymentAmount,
 
         status: record.status as PrismaStopStatus,
 
@@ -211,23 +216,23 @@ export class PrismaDeliveryStopRepository
         return false;
       }
 
-      await tx.deliveryStopDestinationHistory.create({
-        data: {
-          stopId: record.stopId,
+      // await tx.deliveryStopDestinationHistory.create({
+      //   data: {
+      //     stopId: record.stopId,
 
-          previousAddress: record.previousAddress,
-          previousLatitude: record.previousLatitude,
-          previousLongitude: record.previousLongitude,
+      //     previousAddress: record.previousAddress,
+      //     previousLatitude: record.previousLatitude,
+      //     previousLongitude: record.previousLongitude,
 
-          newAddress: record.newAddress,
-          newLatitude: record.newLatitude,
-          newLongitude: record.newLongitude,
+      //     newAddress: record.newAddress,
+      //     newLatitude: record.newLatitude,
+      //     newLongitude: record.newLongitude,
 
-          actorType: record.actorType as PrismaActorType,
-          actorId: record.actorId,
-          reason: record.reason,
-        },
-      });
+      //     actorType: record.actorType as PrismaActorType,
+      //     actorId: record.actorId,
+      //     reason: record.reason,
+      //   },
+      // });
 
       return true;
     };

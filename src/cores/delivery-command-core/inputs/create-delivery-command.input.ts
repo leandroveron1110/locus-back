@@ -11,9 +11,9 @@ export interface CreateDeliveryCommandInput {
   readonly businessStatus?: BusinessCommandStatus | null;
 
   readonly originName?: string | null;
-  readonly originAddress?: string | null;
-  readonly originLatitude?: number | null;
-  readonly originLongitude?: number | null;
+  readonly originAddress: string;
+  readonly originLatitude: number;
+  readonly originLongitude: number;
 
   readonly nodeId?: string | null;
   readonly notes?: string | null;

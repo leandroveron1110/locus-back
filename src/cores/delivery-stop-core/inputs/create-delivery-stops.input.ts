@@ -4,6 +4,9 @@ export interface CreateDeliveryStopItemInput {
   readonly destinationLatitude?: number | null;
   readonly destinationLongitude?: number | null;
   readonly notes?: string | null;
+  readonly quotedCost?: number;
+  readonly paymentAmount?: number;
+  readonly distanceKm?: number;
 }
 
 export interface CreateDeliveryStopsInput {
