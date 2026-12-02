@@ -10,114 +10,268 @@ import { PickupDeliveryStopInput } from '../inputs/stauts/pickup-delivery-stop.i
 import { DeliverDeliveryStopInput } from '../inputs/stauts/deliver-delivery-stop.input';
 import { FailDeliveryStopInput } from '../inputs/stauts/fail-delivery-stop.input';
 import { CancelDeliveryStopInput } from '../inputs/stauts/cancel-delivery-stop.input';
+import { DeliveryStopResult } from '../signals/delivery-stop-resul.signal';
+import { ErrorCodes } from '../domain/enums/error.enum';
 
 export class UpdateDeliveryStopStatusService {
   constructor(private readonly repository: DeliveryStopRepositoryPort) {}
 
   async accept(
     input: AcceptDeliveryStopInput,
-  ): Promise<DeliveryStopStatusUpdatedSignal> {
-    return this.changeStatus(
+  ): Promise<DeliveryStopResult<DeliveryStopStatusUpdatedSignal>> {
+    const current = await this.repository.findStatusById(
       input.stopId,
       input.deliveryCompanyId,
+    );
+
+    if (!current) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_NOT_FOUND,
+      };
+    }
+
+    const transitionResult = StopStatusRule.validateTransition(
+      current.status,
       DeliveryStopStatus.ACCEPTED,
     );
-  }
-  
 
-  async reject(
-    input: RejectDeliveryStopInput,
-  ): Promise<DeliveryStopStatusUpdatedSignal> {
-    return this.changeStatus(
+    if (!transitionResult.success) {
+      return {
+        success: false,
+        reason: transitionResult.reason,
+      };
+    }
+
+    const updated = await this.repository.accept(
       input.stopId,
       input.deliveryCompanyId,
-      DeliveryStopStatus.PENDING,
     );
+
+    if (!updated) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_CONCURRENT_MODIFICATION,
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        signal: new DeliveryStopStatusUpdatedSignal(
+          input.stopId,
+          current.status,
+          DeliveryStopStatus.ACCEPTED,
+        ),
+      },
+    };
   }
 
   async pickup(
     input: PickupDeliveryStopInput,
-  ): Promise<DeliveryStopStatusUpdatedSignal> {
-    return this.changeStatus(
+  ): Promise<DeliveryStopResult<DeliveryStopStatusUpdatedSignal>> {
+    const current = await this.repository.findStatusById(
       input.stopId,
       input.deliveryCompanyId,
+    );
+
+    if (!current) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_NOT_FOUND,
+      };
+    }
+
+    const transitionResult = StopStatusRule.validateTransition(
+      current.status,
       DeliveryStopStatus.PICKED_UP,
     );
+
+    if (!transitionResult.success) {
+      return {
+        success: false,
+        reason: transitionResult.reason,
+      };
+    }
+
+    const updated = await this.repository.pickUp(
+      input.stopId,
+      input.deliveryCompanyId,
+      new Date(),
+    );
+
+    if (!updated) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_CONCURRENT_MODIFICATION,
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        signal: new DeliveryStopStatusUpdatedSignal(
+          input.stopId,
+          current.status,
+          DeliveryStopStatus.PICKED_UP,
+        ),
+      },
+    };
   }
 
   async deliver(
     input: DeliverDeliveryStopInput,
-  ): Promise<DeliveryStopStatusUpdatedSignal> {
-    return this.changeStatus(
+  ): Promise<DeliveryStopResult<DeliveryStopStatusUpdatedSignal>> {
+    const current = await this.repository.findStatusById(
       input.stopId,
       input.deliveryCompanyId,
+    );
+
+    if (!current) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_NOT_FOUND,
+      };
+    }
+
+    const transitionResult = StopStatusRule.validateTransition(
+      current.status,
       DeliveryStopStatus.DELIVERED,
     );
+
+    if (!transitionResult.success) {
+      return {
+        success: false,
+        reason: transitionResult.reason,
+      };
+    }
+
+    const updated = await this.repository.deliver(
+      input.stopId,
+      input.deliveryCompanyId,
+      new Date(),
+    );
+
+    if (!updated) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_CONCURRENT_MODIFICATION,
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        signal: new DeliveryStopStatusUpdatedSignal(
+          input.stopId,
+          current.status,
+          DeliveryStopStatus.DELIVERED,
+        ),
+      },
+    };
   }
 
   async fail(
     input: FailDeliveryStopInput,
-  ): Promise<DeliveryStopStatusUpdatedSignal> {
+  ): Promise<DeliveryStopResult<DeliveryStopStatusUpdatedSignal>> {
+    const current = await this.repository.findStatusById(
+      input.stopId,
+      input.deliveryCompanyId,
+    );
+
+    if (!current) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_NOT_FOUND,
+      };
+    }
+
     const failureReason = StopStatusRule.validateFailureReason(
       DeliveryStopStatus.FAILED,
       input.failureReason,
     );
 
-    return this.changeStatus(
+    if (!failureReason.success) {
+      return {
+        success: false,
+        reason: failureReason.reason,
+      };
+    }
+
+    const updated = await this.repository.fail(
       input.stopId,
       input.deliveryCompanyId,
-      DeliveryStopStatus.FAILED,
-      failureReason,
+      failureReason.data.signal,
     );
+
+    if (!updated) {
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_CONCURRENT_MODIFICATION,
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        signal: new DeliveryStopStatusUpdatedSignal(
+          input.stopId,
+          current.status,
+          DeliveryStopStatus.FAILED,
+        ),
+      },
+    };
   }
 
   async cancel(
     input: CancelDeliveryStopInput,
-  ): Promise<DeliveryStopStatusUpdatedSignal> {
-    return this.changeStatus(
+  ): Promise<DeliveryStopResult<DeliveryStopStatusUpdatedSignal>> {
+    const current = await this.repository.findStatusById(
       input.stopId,
       input.deliveryCompanyId,
-      DeliveryStopStatus.CANCELLED,
-    );
-  }
-
-  private async changeStatus(
-    stopId: string,
-    deliveryCompanyId: string,
-    nextStatus: DeliveryStopStatus,
-    failureReason: string | null = null,
-  ): Promise<DeliveryStopStatusUpdatedSignal> {
-    const current = await this.repository.findStatusById(
-      stopId,
-      deliveryCompanyId,
     );
 
     if (!current) {
-      throw new DeliveryStopError('La entrega no existe.', 'STOP_NOT_FOUND');
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_NOT_FOUND,
+      };
     }
 
-    StopStatusRule.validateTransition(current.status, nextStatus);
-
-    const updated = await this.repository.updateStatus(
-      stopId,
-      deliveryCompanyId,
+    const transitionResult = StopStatusRule.validateTransition(
       current.status,
-      nextStatus,
-      failureReason,
+      DeliveryStopStatus.CANCELLED,
+    );
+
+    if (!transitionResult.success) {
+      return {
+        success: false,
+        reason: transitionResult.reason,
+      };
+    }
+
+    const updated = await this.repository.cancel(
+      input.stopId,
+      input.deliveryCompanyId,
       new Date(),
     );
 
     if (!updated) {
-      throw new DeliveryStopError(
-        'La entrega fue modificada por otra operación.',
-        'STOP_CONCURRENT_MODIFICATION',
-      );
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_CONCURRENT_MODIFICATION,
+      };
     }
 
-    return new DeliveryStopStatusUpdatedSignal(
-      stopId,
-      current.status,
-      nextStatus,
-    );
+    return {
+      success: true,
+      data: {
+        signal: new DeliveryStopStatusUpdatedSignal(
+          input.stopId,
+          current.status,
+          DeliveryStopStatus.CANCELLED,
+        ),
+      },
+    };
   }
 }

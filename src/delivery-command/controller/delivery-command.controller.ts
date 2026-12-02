@@ -38,22 +38,6 @@ export class DeliveryStopsController {
   }
 
   // --------------------------------------------------
-  // REJECT
-  // --------------------------------------------------
-
-  @Patch(':id/base/reject/:stopId')
-  @Public()
-  baseRejectDispatch(
-    @Param('id') id: string,
-    @Param('stopId') stopId: string,
-  ) {
-    return this.deliveryStop.reject({
-      deliveryCompanyId: id,
-      stopId,
-    });
-  }
-
-  // --------------------------------------------------
   // PICKUP
   // --------------------------------------------------
 

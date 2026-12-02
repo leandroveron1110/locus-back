@@ -1,4 +1,6 @@
+import { DeliveryStopResult } from '../../signals/delivery-stop-resul.signal';
 import { DeliveryStopStatus } from '../enums/delivery-stop.enum';
+import { ErrorCodes } from '../enums/error.enum';
 import { DeliveryStopError } from '../errors/delivery-stop.error';
 
 /**
@@ -54,40 +56,55 @@ export class StopStatusRule {
   static validateTransition(
     current: DeliveryStopStatus,
     next: DeliveryStopStatus,
-  ): void {
+  ): DeliveryStopResult<boolean> {
     if (current === next) {
-      throw new DeliveryStopError(
-        'La entrega ya tiene ese estado.',
-        'STOP_STATUS_UNCHANGED',
-      );
+      return {
+        success: false,
+        reason: ErrorCodes.STOP_STATUS_UNCHANGED,
+      };
     }
 
     const allowed = ALLOWED_TRANSITIONS[current];
 
     if (!allowed?.includes(next)) {
-      throw new DeliveryStopError(
-        `No se permite cambiar una entrega de ${current} a ${next}.`,
-        'INVALID_STOP_STATUS_TRANSITION',
-      );
+      return {
+        success: false,
+        reason: ErrorCodes.INVALID_STOP_STATUS_TRANSITION,
+      };
     }
+
+    return {
+      success: true,
+      data: {
+        signal: true,
+      },
+    };
   }
 
   static validateFailureReason(
     next: DeliveryStopStatus,
     failureReason?: string | null,
-  ): string | null {
+  ): DeliveryStopResult<string> {
     if (next !== DeliveryStopStatus.FAILED) {
-      return null;
+      return {
+        success: false,
+        reason: ErrorCodes.INVALID_STOP_STATUS_TRANSITION,
+      };
     }
 
     const normalized = failureReason?.trim();
     if (!normalized) {
-      throw new DeliveryStopError(
-        'Para marcar una entrega como fallida es obligatorio indicar el motivo.',
-        'FAILURE_REASON_REQUIRED',
-      );
+      return {
+        success: false,
+        reason: ErrorCodes.FAILURE_REASON_REQUIRED,
+      };
     }
 
-    return normalized;
+    return {
+      success: true,
+      data: {
+        signal: normalized,
+      },
+    };
   }
 }

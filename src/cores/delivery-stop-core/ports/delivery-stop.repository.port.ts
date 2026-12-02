@@ -1,4 +1,3 @@
-
 import {
   ActorType,
   DeliveryStopStatus,
@@ -68,12 +67,35 @@ export interface DeliveryStopRepositoryPort {
     deliveryCompanyId: string,
   ): Promise<DeliveryStopStatusRecord | null>;
 
-  updateStatus(
+  forceUpdateStatus(
     stopId: string,
     deliveryCompanyId: string,
-    expectedStatus: DeliveryStopStatus,
     nextStatus: DeliveryStopStatus,
-    failureReason: string | null,
+    occurredAt: Date,
+  ): Promise<boolean>;
+
+  accept(stopId: string, deliveryCompanyId: string): Promise<boolean>;
+  pickUp(
+    stopId: string,
+    deliveryCompanyId: string,
+    occurredAt: Date,
+  ): Promise<boolean>;
+
+  deliver(
+    stopId: string,
+    deliveryCompanyId: string,
+    occurredAt: Date,
+  ): Promise<boolean>;
+
+  fail(
+    stopId: string,
+    deliveryCompanyId: string,
+    failureReason: string,
+  ): Promise<boolean>;
+
+  cancel(
+    stopId: string,
+    deliveryCompanyId: string,
     occurredAt: Date,
   ): Promise<boolean>;
 
@@ -82,9 +104,7 @@ export interface DeliveryStopRepositoryPort {
     deliveryCompanyId: string,
   ): Promise<DeliveryStopDestinationRecord | null>;
 
-  updateDestination(
-    record: UpdateDestinationRecord,
-  ): Promise<boolean>;
+  updateDestination(record: UpdateDestinationRecord): Promise<boolean>;
 
   confirmDestination(
     stopId: string,
@@ -93,5 +113,4 @@ export interface DeliveryStopRepositoryPort {
     actorId: string | null,
     confirmedAt: Date,
   ): Promise<boolean>;
-  
 }

@@ -1,7 +1,6 @@
 import { CancelDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/cancel-delivery-stop.input';
 import { FailDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/fail-delivery-stop.input';
 import { PickupDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/pickup-delivery-stop.input';
-import { RejectDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/reject-delivery-stop.input';
 import {
   AcceptDeliveryStopInput,
   DeliverDeliveryStopInput,
@@ -41,17 +40,6 @@ export class DeliveryStopWorkflow {
     });
   }
 
-  async reject(input: RejectDeliveryStopInput) {
-    return this.transaction.execute(async (repositories) => {
-      const service = new UpdateDeliveryStopStatusService(
-        repositories.stopRepository,
-      );
-
-      const signal = await service.reject(input);
-
-      return { signal };
-    });
-  }
 
   async pickup(input: PickupDeliveryStopInput) {
     return this.transaction.execute(async (repositories) => {

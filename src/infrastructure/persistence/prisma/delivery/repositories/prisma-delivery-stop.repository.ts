@@ -3,6 +3,7 @@ import {
   ActorType as PrismaActorType,
   DeliveryStopStatus as PrismaStopStatus,
   DestinationStatus as PrismaDestinationStatus,
+  StopAssignmentStatus,
 } from '@prisma/client';
 
 import {
@@ -41,7 +42,6 @@ export class PrismaDeliveryStopRepository
     if (records.length === 0) {
       return [];
     }
-
 
     const created = await this.db.deliveryStop.createManyAndReturn({
       data: records.map((record) => ({
@@ -101,12 +101,140 @@ export class PrismaDeliveryStopRepository
     };
   }
 
-  async updateStatus(
+  async accept(stopId: string, deliveryCompanyId: string): Promise<boolean> {
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: PrismaStopStatus.ASSIGNED,
+      },
+      data: {
+        status: PrismaStopStatus.ACCEPTED,
+      },
+    });
+
+    return result.count === 1;
+  }
+
+  async pickUp(
     stopId: string,
     deliveryCompanyId: string,
-    expectedStatus: DeliveryStopStatus,
+    occurredAt: Date,
+  ): Promise<boolean> {
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: PrismaStopStatus.ACCEPTED,
+      },
+      data: {
+        status: PrismaStopStatus.PICKED_UP,
+        pickedUpAt: occurredAt,
+      },
+    });
+
+    return result.count === 1;
+  }
+
+  async deliver(
+    stopId: string,
+    deliveryCompanyId: string,
+    occurredAt: Date,
+  ): Promise<boolean> {
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: PrismaStopStatus.PICKED_UP,
+      },
+      data: {
+        status: PrismaStopStatus.DELIVERED,
+        deliveredAt: occurredAt,
+      },
+    });
+
+    if (result.count !== 1) return false;
+
+    await this.db.stopAssignment.updateMany({
+      where: {
+        stopId,
+      },
+      data: {
+        status: StopAssignmentStatus.COMPLETED,
+      },
+    });
+
+    return true;
+  }
+
+  async fail(
+    stopId: string,
+    deliveryCompanyId: string,
+    failureReason: string,
+  ): Promise<boolean> {
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: {
+          in: [
+            PrismaStopStatus.PENDING,
+            PrismaStopStatus.ASSIGNED,
+            PrismaStopStatus.ACCEPTED,
+            PrismaStopStatus.PICKED_UP,
+          ],
+        },
+      },
+      data: {
+        status: PrismaStopStatus.FAILED,
+        failureReason,
+      },
+    });
+
+    return result.count === 1;
+  }
+
+  async cancel(
+    stopId: string,
+    deliveryCompanyId: string,
+    occurredAt: Date,
+  ): Promise<boolean> {
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: {
+          in: [
+            PrismaStopStatus.PENDING,
+            PrismaStopStatus.ASSIGNED,
+            PrismaStopStatus.ACCEPTED,
+          ],
+        },
+      },
+      data: {
+        status: PrismaStopStatus.CANCELLED,
+        cancelledAt: occurredAt,
+      },
+    });
+
+    if (result.count !== 1) return false;
+
+    await this.db.stopAssignment.updateMany({
+      where: {
+        stopId,
+      },
+      data: {
+        status: StopAssignmentStatus.CANCELLED,
+      },
+    });
+
+    return true;
+  }
+
+  async forceUpdateStatus(
+    stopId: string,
+    deliveryCompanyId: string,
     nextStatus: DeliveryStopStatus,
-    failureReason: string | null,
     occurredAt: Date,
   ): Promise<boolean> {
     const data: Prisma.DeliveryStopUpdateManyMutationInput = {
@@ -125,17 +253,12 @@ export class PrismaDeliveryStopRepository
       case DeliveryStopStatus.CANCELLED:
         data.cancelledAt = occurredAt;
         break;
-
-      case DeliveryStopStatus.FAILED:
-        data.failureReason = failureReason;
-        break;
     }
 
     const result = await this.db.deliveryStop.updateMany({
       where: {
         id: stopId,
         deliveryCompanyId,
-        status: expectedStatus as PrismaStopStatus,
       },
       data,
     });
