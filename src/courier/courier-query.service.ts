@@ -36,6 +36,7 @@ const AVAILABLE_STOP_SELECT = {
   notes: true,
   createdAt: true,
   updatedAt: true,
+  deliveryCompanyId: true,
 
   command: {
     select: {
@@ -143,6 +144,30 @@ export class CourierQueryService {
       parallelQueriesMs: +(t1 - t0).toFixed(2),
       count: stops.length,
     });
+
+    return stops;
+  }
+
+  async getStops(input: {
+    courierId: string;
+    companyId: string;
+  }) {
+    const { courierId, companyId } = input;
+    const stops = await this.prisma.deliveryStop.findMany({
+        where: {
+          deliveryCompanyId: companyId,
+          status: {
+            notIn: [DeliveryStopStatus.DELIVERED, DeliveryStopStatus.CANCELLED],
+          },
+          activeCourierId: courierId,
+        },
+        select: AVAILABLE_STOP_SELECT,
+        orderBy: {
+          createdAt: 'asc',
+        },
+      })
+
+
 
     return stops;
   }
