@@ -274,7 +274,7 @@ export class PrismaDeliveryStopRepository
     stopId: string,
     deliveryCompanyId: string,
   ): Promise<DeliveryStopDestinationRecord | null> {
-    const stop = await this.db.deliveryStop.findFirst({
+    const stop = await this.db.deliveryStop.findUnique({
       where: {
         id: stopId,
         deliveryCompanyId,
@@ -306,65 +306,22 @@ export class PrismaDeliveryStopRepository
   // --------------------------------------------------
 
   async updateDestination(record: UpdateDestinationRecord): Promise<boolean> {
-    const persist = async (tx: Prisma.TransactionClient): Promise<boolean> => {
-      const updated = await tx.deliveryStop.updateMany({
-        where: {
-          id: record.stopId,
-          deliveryCompanyId: record.deliveryCompanyId,
+    const updated = await this.db.deliveryStop.updateMany({
+      where: {
+        id: record.stopId,
+      },
+      data: {
+        destinationAddress: record.newAddress,
+        destinationLatitude: record.newLatitude,
+        destinationLongitude: record.newLongitude,
+        distanceKm: record.distanceKm ?? undefined,
+        quotedCost: record.quotedCost ?? undefined,
+        paymentAmount: record.paymentAmount ?? undefined,
+        notes: record.notes ?? undefined,
+      },
+    });
+    return updated.count === 1;
 
-          // Control optimista de concurrencia:
-          // el destino debe seguir siendo el que leímos.
-          destinationAddress: record.previousAddress,
-          destinationLatitude: record.previousLatitude,
-          destinationLongitude: record.previousLongitude,
-
-          destinationStatus:
-            record.expectedDestinationStatus as PrismaDestinationStatus,
-        },
-        data: {
-          destinationAddress: record.newAddress,
-          destinationLatitude: record.newLatitude,
-          destinationLongitude: record.newLongitude,
-
-          // Un destino modificado requiere nueva confirmación.
-          destinationStatus: PrismaDestinationStatus.PENDING,
-
-          destinationConfirmedAt: null,
-          destinationConfirmedByType: null,
-          destinationConfirmedById: null,
-        },
-      });
-
-      if (updated.count !== 1) {
-        return false;
-      }
-
-      // await tx.deliveryStopDestinationHistory.create({
-      //   data: {
-      //     stopId: record.stopId,
-
-      //     previousAddress: record.previousAddress,
-      //     previousLatitude: record.previousLatitude,
-      //     previousLongitude: record.previousLongitude,
-
-      //     newAddress: record.newAddress,
-      //     newLatitude: record.newLatitude,
-      //     newLongitude: record.newLongitude,
-
-      //     actorType: record.actorType as PrismaActorType,
-      //     actorId: record.actorId,
-      //     reason: record.reason,
-      //   },
-      // });
-
-      return true;
-    };
-
-    if (this.tx) {
-      return persist(this.tx);
-    }
-
-    return this.prisma.$transaction(persist);
   }
 
   // --------------------------------------------------

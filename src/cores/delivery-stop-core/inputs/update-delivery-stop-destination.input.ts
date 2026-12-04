@@ -8,6 +8,10 @@ export interface UpdateDeliveryStopDestinationInput {
   readonly address: string;
   readonly latitude?: number | null;
   readonly longitude?: number | null;
+  readonly distanceKm: number | null;
+  readonly quotedCost: number | null;
+  readonly paymentAmount: number | null;
+  readonly notes: string | null;
 
   readonly actorType: ActorType;
   readonly actorId?: string | null;

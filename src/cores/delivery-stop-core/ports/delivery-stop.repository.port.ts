@@ -51,6 +51,10 @@ export interface UpdateDestinationRecord {
   readonly newAddress: string;
   readonly newLatitude: number | null;
   readonly newLongitude: number | null;
+  readonly distanceKm: number | null;
+  readonly quotedCost: number | null;
+  readonly paymentAmount: number | null;
+  readonly notes: string | null;
 
   readonly actorType: ActorType;
   readonly actorId: string | null;

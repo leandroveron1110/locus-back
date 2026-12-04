@@ -39,6 +39,10 @@ export class UpdateDeliveryStopDestinationService {
       newAddress: input.address.trim(),
       newLatitude: input.latitude ?? null,
       newLongitude: input.longitude ?? null,
+      distanceKm: input.distanceKm ?? null,
+      quotedCost: input.quotedCost ?? null,
+      paymentAmount: input.paymentAmount ?? null,
+      notes: input.notes?.trim() || null,
 
       actorType: input.actorType,
       actorId: input.actorId ?? null,
