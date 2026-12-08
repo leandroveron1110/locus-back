@@ -1,14 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-
 import { randomUUID } from 'crypto';
 
-import {
-  RealtimeEvent,
-  RealtimeEventType,
-} from '../contracts/realtime-event.contract';
-
+import { RealtimeEvent } from '../contracts/realtime-event.contract';
 import { RealtimeRoom } from '../rooms/realtime-room.types';
-
 import { RealtimeTransport } from '../ports/realtime-transport.port';
 
 @Injectable()
@@ -17,12 +11,12 @@ export class EventPublisherService {
 
   constructor(private readonly transport: RealtimeTransport) {}
 
-  emitToRoom<T>(
+  emitToRoom<TPayload, TEventType extends string = string>(
     room: RealtimeRoom,
-    eventType: RealtimeEventType,
-    payload: T,
-  ): RealtimeEvent<T> | null {
-    const event: RealtimeEvent<T> = {
+    eventType: TEventType,
+    payload: TPayload,
+  ): RealtimeEvent<TPayload, TEventType> | null {
+    const event: RealtimeEvent<TPayload, TEventType> = {
       eventId: randomUUID(),
       eventType,
       occurredAt: new Date().toISOString(),
@@ -33,11 +27,10 @@ export class EventPublisherService {
 
     if (!published) {
       this.logger.error(`No se pudo publicar ${eventType} en ${room}`);
-
       return null;
     }
 
-    this.logger.debug(`Evento publicado: ${eventType} → ${room}`);
+    this.logger.debug(`Evento publicado: ${eventType} -> ${room}`);
 
     return event;
   }

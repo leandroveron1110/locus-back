@@ -14,6 +14,7 @@ import {
   UpdateDeliveryStopDestinationInput,
 } from 'src/cores/delivery-stop-core/public';
 import { FailDeliveryStopInput } from 'src/cores/delivery-stop-core/inputs/stauts/fail-delivery-stop.input';
+import { UpdateDeliveryStopDestinationDto } from 'src/orchestrators/delivery-stop/dto/update-delivery-stop-destination.input';
 
 @Controller('delivery-stop')
 export class DeliveryStopsController {
@@ -56,7 +57,7 @@ export class DeliveryStopsController {
   @Patch('destination')
   @Public()
   updateDeliveryStopDestination(
-    @Body() payload: UpdateDeliveryStopDestinationInput,
+    @Body() payload: UpdateDeliveryStopDestinationDto,
   ) {
     return this.deliveryStop.updateDeliveryStopDestination(payload);
   }

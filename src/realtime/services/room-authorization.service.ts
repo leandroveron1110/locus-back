@@ -19,7 +19,7 @@ export class RoomAuthorizationService {
 
   async authenticate(client: Socket): Promise<RealtimeIdentity> {
     const token = this.extractToken(client);
-    
+
     if (!token) {
       throw new Error('Token no proporcionado');
     }
@@ -27,12 +27,15 @@ export class RoomAuthorizationService {
     const payload =
       await this.jwtService.verifyAsync<RealtimeJwtPayload>(token);
 
-    if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+    if (typeof payload.sub !== 'string' || !payload.sub.trim()) {
       throw new Error('Identidad inválida');
     }
 
     const identity: RealtimeIdentity = {
       userId: payload.sub,
+      permissions: Array.isArray(payload.permissions)
+        ? payload.permissions
+        : [],
     };
 
     client.data.realtimeIdentity = identity;
@@ -40,24 +43,28 @@ export class RoomAuthorizationService {
     return identity;
   }
 
+  getIdentity(client: Socket): RealtimeIdentity | null {
+    return (
+      (client.data.realtimeIdentity as RealtimeIdentity | undefined) ?? null
+    );
+  }
+
   canJoinRoom(client: Socket, room: RealtimeRoom): boolean {
-    const identity = client.data.realtimeIdentity as
-      | RealtimeIdentity
-      | undefined;
+    const identity = this.getIdentity(client);
 
     if (!identity) {
       return false;
     }
 
-    // 1. Validar acceso a la sala de Delivery
-    if (room === REALTIME_ROOMS.DELIVERY_OPERATIONS) {
-      return true; 
+    if (room.startsWith('node:')) {
+      return true;
     }
 
-    // 2. Validar acceso a salas dinámicas de Negocios (ej: business:uuid:operations)
+    if (room === REALTIME_ROOMS.DELIVERY_OPERATIONS) {
+      return true;
+    }
+
     if (room.startsWith('business:')) {
-      // V1: Permitimos el acceso si está autenticado. 
-      // (En la V2 aquí puedes extraer el ID con room.split(':')[1] y validar en DB si el usuario es dueño)
       return true;
     }
 

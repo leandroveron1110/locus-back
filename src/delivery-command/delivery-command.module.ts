@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { DeliveryCommandsService } from './services/command/delivery-command.service';
 import { DeliveryQueriesService } from './services/query/delivery-queries.service';
 import { DeliveryCommandsV2Controller } from './controller/delivery-commands-v2.controller';
@@ -17,12 +17,13 @@ import { DeliveryStopsController } from './controller/delivery-command.controlle
     ControlNodesController,
     DeliveryStopsController
   ],
-  imports: [RealtimeModule, DeliveryCommandOrchestratorModule],
+  imports: [RealtimeModule, forwardRef(() => DeliveryCommandOrchestratorModule),],
   providers: [
     DeliveryCommandsService,
     DeliveryQueriesService,
     ListActiveCommandsQuery,
     ControlNodesService,
   ],
+  exports: [ListActiveCommandsQuery]
 })
 export class DeliveryCommandModule {}

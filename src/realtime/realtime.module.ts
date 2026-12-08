@@ -1,14 +1,16 @@
+
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 
-import { EventGateway } from './gateways/event.gateway';
+import { EventGateway } from './gatways/event.gateway';
+import { BusinessGateway } from './gatways/business.gateway';
+import { NodeGateway } from './gatways/node.gateway';
 
 import { EventPublisherService } from './services/event-publisher.service';
 import { RoomAuthorizationService } from './services/room-authorization.service';
 import { SocketIoRealtimeTransport } from './services/socket-io-realtime-transport.service';
 
 import { RealtimeTransport } from './ports/realtime-transport.port';
-import { BusinessGateway } from './gateways/business.gateway';
 
 @Module({
   imports: [
@@ -20,9 +22,7 @@ import { BusinessGateway } from './gateways/business.gateway';
           throw new Error('JWT_SECRET no está configurado');
         }
 
-        return {
-          secret,
-        };
+        return { secret };
       },
     }),
   ],
@@ -30,15 +30,20 @@ import { BusinessGateway } from './gateways/business.gateway';
   providers: [
     EventGateway,
     BusinessGateway,
+    NodeGateway,
     RoomAuthorizationService,
     SocketIoRealtimeTransport,
     {
       provide: RealtimeTransport,
-      useClass: SocketIoRealtimeTransport,
+      useExisting: SocketIoRealtimeTransport,
     },
     EventPublisherService,
   ],
 
-  exports: [EventPublisherService],
+  exports: [
+    EventPublisherService,
+    RealtimeTransport,
+    NodeGateway,
+  ],
 })
 export class RealtimeModule {}

@@ -27,6 +27,7 @@ import {
 import { ListActiveCommandsDto } from '../services/query/list-active-commands/list-active-commands.dto';
 import { ListActiveCommandsQuery } from '../services/query/list-active-commands/list-active-commands.query';
 import { CreateDeliveryBusinessCommandDtoV2 } from '../dtos/request/create-delivery-business-command-v2.dto';
+import { AssignDeliveryStopDto } from '../dtos/request/assing-delivery-stop.dto';
 
 @Controller('delivery-commands-v2')
 export class DeliveryCommandsV2Controller {
@@ -76,15 +77,16 @@ export class DeliveryCommandsV2Controller {
 
   @Post('assig')
   @Public()
-  async assing(@Body() dto: AssignDeliveryStopInput) {
+  async assing(@Body() dto: AssignDeliveryStopDto) {
     return await this.assignDeliveryStopOrchestrator.execute(dto);
   }
 
   @Post('accepted')
   @Public()
-  async updateStopStatus(@Body() input: {idCommand: string}) {
+  async updateStopStatus(@Body() input: {idCommand: string, nodeId: string}) {
     return await this.deliveryCommandWorkflow.accept({
       command: input.idCommand,
+      nodeId: input.nodeId,
     });
   }
 
@@ -124,11 +126,11 @@ export class DeliveryCommandsV2Controller {
   }
 
   // asingamos un cadete a un pedido
-  @Patch('base/in-transit')
-  @Public()
-  baseSetInTransit(@Body() dto: AssignDeliveryStopInput) {
-    return this.assignDeliveryStopOrchestrator.execute(dto);
-  }
+  // @Patch('base/in-transit')
+  // @Public()
+  // baseSetInTransit(@Body() dto: AssignDeliveryStopInput) {
+  //   return this.assignDeliveryStopOrchestrator.execute(dto);
+  // }
 
   @Get('base/active')
   @Public()

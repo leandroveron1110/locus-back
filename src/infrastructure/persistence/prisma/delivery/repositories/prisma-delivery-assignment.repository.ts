@@ -9,7 +9,13 @@ import {
   DeliveryAssignmentRepositoryPort,
 } from 'src/cores/delivery-assignment-core/public';
 import { PrismaService } from 'src/prisma/prisma.service';
-
+export interface CommandStopRealtimeContext {
+  commandId: string;
+  nodeId: string | null;
+  deliveryCompanyId: string;
+  isStopAssigned: boolean;
+  assignedCourierId: string | null;
+}
 @Injectable()
 export class PrismaDeliveryAssignmentRepository
   implements DeliveryAssignmentRepositoryPort
@@ -77,6 +83,52 @@ export class PrismaDeliveryAssignmentRepository
     };
   }
 
+  async getRealtimeContextByCommand(params: {
+    commandId: string;
+    stopId: string;
+    deliveryCompanyId: string;
+  }): Promise<CommandStopRealtimeContext | null> {
+    const command = await this.prisma.deliveryCommandV2.findFirst({
+      where: {
+        id: params.commandId,
+        deliveryCompanyId: params.deliveryCompanyId,
+      },
+      select: {
+        id: true,
+        deliveryCompanyId: true,
+        logisticsNodeId: true,
+        stops: {
+          where: { id: params.stopId },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            activeCourierId: true,
+          },
+        },
+      },
+    });
+
+    if (!command) {
+      return null;
+    }
+
+    const targetStop = command.stops[0];
+    const isStopAssigned = Boolean(
+      targetStop?.activeCourierId ||
+        (targetStop?.status &&
+          targetStop.status !== 'PENDING' &&
+          targetStop.status !== 'ACCEPTED'),
+    );
+
+    return {
+      commandId: command.id,
+      nodeId: command.logisticsNodeId ?? null,
+      deliveryCompanyId: command.deliveryCompanyId,
+      isStopAssigned,
+      assignedCourierId: targetStop?.activeCourierId ?? null,
+    };
+  }
   /**
    * Persiste la asignación de manera atómica.
    *
@@ -94,41 +146,27 @@ export class PrismaDeliveryAssignmentRepository
     try {
       return await this.prisma.$transaction(
         async (tx) => {
-          // 1 y 2. Consultar Stop y Courier en paralelo dentro de la tx
-          const [stop, courier] = await Promise.all([
-            tx.deliveryStop.findUnique({
-              where: { id: input.stopId },
-              select: {
-                id: true,
-                deliveryCompanyId: true,
-                activeCourierId: true,
-                status: true,
-              },
-            }),
-            tx.courier.findUnique({
-              where: { id: input.courierId },
-              select: {
-                id: true,
-                deliveryCompanyId: true,
-                status: true,
-                isAvailable: true,
-              },
-            }),
-          ]);
+          // 1. Bloquear el registro del cadete.
+          // Serializa las asignaciones concurrentes del mismo cadete.
+          const couriers = await tx.$queryRaw<
+            {
+              id: string;
+              deliveryCompanyId: string;
+              status: CourierStatus;
+              isAvailable: boolean;
+            }[]
+          >`
+          SELECT
+            id,
+            "deliveryCompanyId",
+            status,
+            "isAvailable"
+          FROM "Courier"
+          WHERE id = ${input.courierId}
+          FOR UPDATE
+        `;
 
-          if (!stop) {
-            return {
-              success: false,
-              reason: 'STOP_CHANGED',
-            };
-          }
-
-          if (stop.deliveryCompanyId !== input.deliveryCompanyId) {
-            return {
-              success: false,
-              reason: 'COMPANY_MISMATCH',
-            };
-          }
+          const courier = couriers[0];
 
           if (!courier) {
             return {
@@ -151,7 +189,8 @@ export class PrismaDeliveryAssignmentRepository
             };
           }
 
-          // 3. Reserva atómica condicional de la Stop
+          // 2. Reservar la Stop mediante actualización condicional.
+          // Aunque dos cadetes intenten tomarla, solamente uno podrá hacerlo.
           const updated = await tx.deliveryStop.updateMany({
             where: {
               id: input.stopId,
@@ -174,7 +213,7 @@ export class PrismaDeliveryAssignmentRepository
             };
           }
 
-          // 4. Registrar historial de asignación
+          // 3. Registrar el historial dentro de la misma transacción.
           const assignment = await tx.stopAssignment.create({
             data: {
               stopId: input.stopId,

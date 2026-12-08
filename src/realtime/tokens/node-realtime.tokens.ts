@@ -1,0 +1,3 @@
+
+export const NODE_REALTIME_PUBLISHER =
+  Symbol("NODE_REALTIME_PUBLISHER");

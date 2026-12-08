@@ -22,11 +22,36 @@ export type BusinessEventType =
 export type DeliveryEventType =
   (typeof DELIVERY_EVENTS)[keyof typeof DELIVERY_EVENTS];
 
-export type RealtimeEventType = DeliveryEventType | BusinessEventType
+export type RealtimeEventType =
+  | DeliveryEventType
+  | BusinessEventType;
 
-export interface RealtimeEvent<T = unknown> {
+/**
+ * Sobre genérico para representar un evento.
+ *
+ * No define ni limita la estructura de payload.
+ * Cada servicio que publica el evento decide qué información enviar.
+ */
+export interface RealtimeEvent<
+  TPayload = unknown,
+  TEventType extends string = string,
+> {
   eventId: string;
-  eventType: RealtimeEventType;
+  eventType: TEventType;
   occurredAt: string;
-  payload: T;
+  payload: TPayload;
+}
+
+/**
+ * Puerto de publicación hacia los nodos.
+ *
+ * El transporte recibe el nombre del evento y un payload opaco.
+ * No conoce los modelos ni las reglas del dominio.
+ */
+export interface NodeRealtimePublisher {
+  emitToNode<TPayload>(
+    nodeId: string,
+    eventName: DeliveryEventType,
+    payload: TPayload,
+  ): boolean;
 }
