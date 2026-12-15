@@ -28,6 +28,7 @@ export interface CreateDeliveryCommandRecord {
 
 export interface CreatedDeliveryCommand {
   readonly commandId: string;
+  readonly logisticsOriginId: string | null;
   readonly deliveryCompanyId: string;
   readonly source: CommandSource;
   readonly logisticsStatus: LogisticsCommandStatus;
@@ -37,6 +38,7 @@ export interface CommandStatuses {
   readonly commandId: string;
   readonly businessStatus: BusinessCommandStatus | null;
   readonly logisticsStatus: LogisticsCommandStatus;
+  readonly logisticsOriginId: string | null
 }
 
 export interface DeliveryCommandRepositoryPort {

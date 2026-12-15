@@ -11,6 +11,7 @@ import { RoomAuthorizationService } from './services/room-authorization.service'
 import { SocketIoRealtimeTransport } from './services/socket-io-realtime-transport.service';
 
 import { RealtimeTransport } from './ports/realtime-transport.port';
+import { LogisticsOriginGateway } from './gatways/logistics-origin.gateway';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { RealtimeTransport } from './ports/realtime-transport.port';
       provide: RealtimeTransport,
       useExisting: SocketIoRealtimeTransport,
     },
+    LogisticsOriginGateway,
     EventPublisherService,
   ],
 
@@ -44,6 +46,7 @@ import { RealtimeTransport } from './ports/realtime-transport.port';
     EventPublisherService,
     RealtimeTransport,
     NodeGateway,
+    LogisticsOriginGateway
   ],
 })
 export class RealtimeModule {}

@@ -6,6 +6,7 @@ import {
 export interface DeliveryCommandCreatedSignal {
   commandId: string;
   source: CommandSource;
+  logisticsOriginId: string | null;
   deliveryCompanyId: string;
   logisticsStatus: LogisticsCommandStatus;
 }

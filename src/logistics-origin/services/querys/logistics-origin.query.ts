@@ -31,4 +31,20 @@ export class LogisticsOriginQuery {
       },
     });
   }
+
+
+  async findOneByBusinessId(businessId: string, deliveryCompanyId: string) {
+    console.log(businessId, deliveryCompanyId)
+    return await this.prisma.logisticsOrigin.findUnique({
+      where: {
+        businessId_deliveryCompanyId : {
+          businessId: businessId,
+          deliveryCompanyId: deliveryCompanyId
+        }
+      },
+      select: {
+        id: true,
+      }
+    });
+  }
 }

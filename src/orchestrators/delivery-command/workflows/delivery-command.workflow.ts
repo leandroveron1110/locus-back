@@ -1,5 +1,3 @@
-import { Optional } from '@nestjs/common';
-
 import {
   CreateDeliveryCommandInput,
   CreateDeliveryCommandService,
@@ -14,20 +12,36 @@ import {
 import { DeliveryCreationTransactionPort } from 'src/infrastructure/persistence/prisma/delivery/repositories/delivery-creation-transaction.port';
 
 import { NodeGateway } from 'src/realtime/gatways/node.gateway';
+import { LogisticsOriginGateway } from 'src/realtime/gatways/logistics-origin.gateway';
+
 import { DELIVERY_EVENTS } from 'src/realtime/contracts/realtime-event.contract';
+
 import { ListActiveCommandsQuery } from 'src/delivery-command/services/query/list-active-commands/list-active-commands.query';
+
+// =====================================================
+// INPUT
+// =====================================================
 
 export interface CreateDeliveryCommandWorkflowInput {
   readonly command: CreateDeliveryCommandInput;
   readonly stops: readonly CreateDeliveryStopItemInput[];
 }
 
+// =====================================================
+// WORKFLOW
+// =====================================================
+
 export class DeliveryCommandWorkflow {
   constructor(
     private readonly transaction: DeliveryCreationTransactionPort,
     private readonly nodeGateway: NodeGateway,
+    private readonly logisticsOriginGateway: LogisticsOriginGateway,
     private readonly queryCommand: ListActiveCommandsQuery,
   ) {}
+
+  // =====================================================
+  // CREATE BY LOGISTICS
+  // =====================================================
 
   async createByLogistic(input: CreateDeliveryCommandWorkflowInput) {
     const result = await this.transaction.execute(async (repositories) => {
@@ -54,21 +68,23 @@ export class DeliveryCommandWorkflow {
       `Solicitud logística creada: ${result.command.commandId} con ${result.stops.stopIds.length} paradas`,
     );
 
-    this.publishDeliveryCreated({
+    // Disparamos la notificación sin bloquear la respuesta.
+    void this.publishDeliveryCreated({
       commandId: result.command.commandId,
       deliveryCompanyId: result.command.deliveryCompanyId,
       nodeId: input.command.nodeId,
+      logisticsOriginId: input.command.logisticsOriginId,
     });
 
     return result;
   }
 
+  // =====================================================
+  // CREATE BY BUSINESS
+  // =====================================================
+
   async createByBusiness(input: CreateDeliveryCommandWorkflowInput) {
-    const totalStart = performance.now();
-
     const result = await this.transaction.execute(async (repositories) => {
-      const transactionStart = performance.now();
-
       const createCommandService = new CreateDeliveryCommandService(
         repositories.commandRepository,
       );
@@ -77,13 +93,7 @@ export class DeliveryCommandWorkflow {
         repositories.stopRepository,
       );
 
-      const commandStart = performance.now();
-
       const command = await createCommandService.create(input.command);
-
-      const commandEnd = performance.now();
-
-      const stopsStart = performance.now();
 
       const stops = await createStopsService.create({
         commandId: command.commandId,
@@ -91,24 +101,21 @@ export class DeliveryCommandWorkflow {
         stops: input.stops,
       });
 
-      const stopsEnd = performance.now();
-
-      console.log({
-        commandMs: commandEnd - commandStart,
-        stopsMs: stopsEnd - stopsStart,
-        transactionWorkMs: performance.now() - transactionStart,
-        command: 1,
-        stops: input.stops.length,
-        totalMs: performance.now() - totalStart,
-      });
-
       return { command, stops };
     });
 
-    this.publishDeliveryCreated(result.command);
-
+    void this.publishDeliveryCreated({
+      commandId: result.command.commandId,
+      deliveryCompanyId: result.command.deliveryCompanyId,
+      nodeId: input.command.nodeId,
+      logisticsOriginId: input.command.logisticsOriginId,
+    });
     return result;
   }
+
+  // =====================================================
+  // ACCEPT
+  // =====================================================
 
   async accept(input: { command: string; nodeId: string }) {
     const result = await this.transaction.execute(async (repositories) => {
@@ -128,58 +135,100 @@ export class DeliveryCommandWorkflow {
         commandId: result.command.data.commandId,
         nodeId: input.nodeId,
         status: result.command.data.newStatus,
+        logisticsOriginId: result.command.data.logisticsOriginId
       });
     }
 
     return result;
   }
 
+  // =====================================================
+  // PUBLISH DELIVERY CREATED
+  // =====================================================
+
   private async publishDeliveryCreated(command: {
     commandId: string;
     deliveryCompanyId: string;
     nodeId?: string | null;
-  }) {
-    console.log(`NodeId: ${command.nodeId}`);
-    if (!command.nodeId) {
+    logisticsOriginId?: string | null;
+  }): Promise<void> {
+    const { commandId, deliveryCompanyId, nodeId, logisticsOriginId } = command;
+
+    // No hay destinatarios identificados.
+    if (!nodeId && !logisticsOriginId) {
       return;
     }
 
+    // Consultamos la información completa una sola vez.
     const commandQuery = await this.queryCommand.getCommandListItemsById({
-      commandId: command.commandId,
-      deliveryCompanyId: command.deliveryCompanyId,
+      commandId,
+      deliveryCompanyId,
     });
 
-    console.log("command-query", commandQuery)
+    // ---------------------------------------------------
+    // NODE
+    // ---------------------------------------------------
 
-    console.log(
-      `Emitiendo evento de creación de solicitud logística a nodo ${command.nodeId}`,
-    );
-    this.nodeGateway.emitToNode(
-      command.nodeId,
-      DELIVERY_EVENTS.DELIVERY_COMMAND_CREATED,
-      commandQuery,
-    );
+    if (nodeId) {
+      this.nodeGateway.emitToNode(
+        nodeId,
+        DELIVERY_EVENTS.DELIVERY_COMMAND_CREATED,
+        commandQuery,
+      );
+
+      console.log(`Solicitud ${commandId} notificada al nodo ${nodeId}`);
+    }
+
+    // ---------------------------------------------------
+    // LOGISTICS ORIGIN
+    // ---------------------------------------------------
+
+    if (logisticsOriginId) {
+      this.logisticsOriginGateway.emitToLogisticsOrigin(
+        logisticsOriginId,
+        DELIVERY_EVENTS.DELIVERY_COMMAND_CREATED,
+        commandQuery,
+      );
+
+      console.log(
+        `Solicitud ${commandId} notificada al origen logístico ${logisticsOriginId}`,
+      );
+    }
   }
+
+  // =====================================================
+  // PUBLISH DELIVERY UPDATED
+  // =====================================================
 
   private publishDeliveryUpdated(command: {
     commandId: string;
     deliveryCompanyId?: string;
     nodeId?: string | null;
+    logisticsOriginId?: string | null;
     status?: string;
   }): void {
-    if (!this.nodeGateway || !command.nodeId) {
-      return;
+    const payload = {
+      commandId: command.commandId,
+      deliveryCompanyId: command.deliveryCompanyId,
+      nodeId: command.nodeId,
+      logisticsOriginId: command.logisticsOriginId,
+      status: command.status,
+    };
+
+    if (command.nodeId) {
+      this.nodeGateway.emitToNode(
+        command.nodeId,
+        DELIVERY_EVENTS.DELIVERY_COMMAND_UPDATED,
+        payload,
+      );
     }
 
-    this.nodeGateway.emitToNode(
-      command.nodeId,
-      DELIVERY_EVENTS.DELIVERY_COMMAND_UPDATED,
-      {
-        commandId: command.commandId,
-        deliveryCompanyId: command.deliveryCompanyId,
-        nodeId: command.nodeId,
-        status: command.status,
-      },
-    );
+    if (command.logisticsOriginId) {
+      this.logisticsOriginGateway.emitToLogisticsOrigin(
+        command.logisticsOriginId,
+        DELIVERY_EVENTS.DELIVERY_COMMAND_UPDATED,
+        payload,
+      );
+    }
   }
 }

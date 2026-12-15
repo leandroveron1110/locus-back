@@ -51,6 +51,7 @@ export class UpdateLogisticsStatusService {
       'LOGISTICS',
       current.logisticsStatus,
       input.status,
+      current.logisticsOriginId
     );
   }
 
@@ -92,6 +93,7 @@ export class UpdateLogisticsStatusService {
         'LOGISTICS',
         current.logisticsStatus,
         LogisticsCommandStatus.ACCEPTED,
+        current.logisticsOriginId
       ),
     };
   }
@@ -156,6 +158,7 @@ export class UpdateLogisticsStatusService {
         'LOGISTICS',
         current.logisticsStatus,
         LogisticsCommandStatus.COMPLETED,
+        current.logisticsOriginId
       ),
     };
   }

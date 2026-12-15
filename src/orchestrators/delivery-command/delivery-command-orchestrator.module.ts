@@ -11,6 +11,7 @@ import { NodeGateway } from 'src/realtime/gatways/node.gateway';
 import { RealtimeModule } from 'src/realtime/realtime.module';
 import { ListActiveCommandsQuery } from 'src/delivery-command/services/query/list-active-commands/list-active-commands.query';
 import { DeliveryCommandModule } from 'src/delivery-command/delivery-command.module';
+import { LogisticsOriginGateway } from 'src/realtime/gatways/logistics-origin.gateway';
 
 export const DELIVERY_CREATION_TRANSACTION = Symbol(
   'DELIVERY_CREATION_TRANSACTION',
@@ -46,17 +47,17 @@ export const DELIVERY_CREATION_TRANSACTION = Symbol(
 
     {
       provide: DeliveryCommandWorkflow,
-      useFactory: (transaction: PrismaDeliveryCreationTransaction, nodeGateway: NodeGateway, query: ListActiveCommandsQuery) => {
-        return new DeliveryCommandWorkflow(transaction, nodeGateway, query);
+      useFactory: (transaction: PrismaDeliveryCreationTransaction, nodeGateway: NodeGateway, logisticsOriginGateway: LogisticsOriginGateway, query: ListActiveCommandsQuery) => {
+        return new DeliveryCommandWorkflow(transaction, nodeGateway, logisticsOriginGateway, query);
       },
       inject: [PrismaDeliveryCreationTransaction, NodeGateway, ListActiveCommandsQuery],
     },
     {
       provide: DeliveryStopWorkflow,
-      useFactory: (t: PrismaDeliveryCreationTransaction, nodeGateway: NodeGateway, repo:PrismaDeliveryAssignmentRepository ) => {
-        return new DeliveryStopWorkflow(t, nodeGateway, repo);
+      useFactory: (t: PrismaDeliveryCreationTransaction, nodeGateway: NodeGateway, repo:PrismaDeliveryAssignmentRepository, logisticsOriginGateway: LogisticsOriginGateway ) => {
+        return new DeliveryStopWorkflow(t, nodeGateway, repo, logisticsOriginGateway);
       },
-      inject: [PrismaDeliveryCreationTransaction, NodeGateway, PrismaDeliveryAssignmentRepository],
+      inject: [PrismaDeliveryCreationTransaction, NodeGateway, PrismaDeliveryAssignmentRepository, LogisticsOriginGateway],
     },
   ],
   exports: [

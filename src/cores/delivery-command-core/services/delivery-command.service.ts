@@ -45,11 +45,10 @@ export class CreateDeliveryCommandService {
       externalId: input.externalId?.trim() || null,
     });
 
-    const commandStartEnd = performance.now();
-
     return {
       commandId: created.commandId,
       source: created.source,
+      logisticsOriginId: created.logisticsOriginId,
       deliveryCompanyId: created.deliveryCompanyId,
       logisticsStatus: created.logisticsStatus,
     };

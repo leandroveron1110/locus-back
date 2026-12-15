@@ -8,9 +8,10 @@ import {
   Query,
   Delete,
   BadRequestException,
+  Param,
 } from '@nestjs/common';
 
-import {  CreateDeliveryCommandDtoV2 } from '../dtos/request/create-delivery-command-v2.dto';
+import { CreateDeliveryCommandDtoV2 } from '../dtos/request/create-delivery-command-v2.dto';
 import { Public } from 'src/auth/decorators/public.decorator';
 // import { DeliveryCommandsV2Service } from '../services/command/delivery-command-v2.service';
 // import { DeliveryQueriesV2Service } from '../services/query/delivery-queries-v2.service';
@@ -38,7 +39,6 @@ export class DeliveryCommandsV2Controller {
     private readonly deliveryCommandWorkflow: DeliveryCommandWorkflow,
     private readonly assignDeliveryStopOrchestrator: AssignDeliveryStopOrchestrator,
     private readonly listActiveCommandsQuery: ListActiveCommandsQuery,
-
   ) {}
 
   // ==========================================================================
@@ -83,7 +83,7 @@ export class DeliveryCommandsV2Controller {
 
   @Post('accepted')
   @Public()
-  async updateStopStatus(@Body() input: {idCommand: string, nodeId: string}) {
+  async updateStopStatus(@Body() input: { idCommand: string; nodeId: string }) {
     return await this.deliveryCommandWorkflow.accept({
       command: input.idCommand,
       nodeId: input.nodeId,
@@ -97,14 +97,15 @@ export class DeliveryCommandsV2Controller {
     const { count: c } = await this.prisma.deliveryStop.deleteMany();
     // const { count: deletCourier } = await this.prisma.courier.deleteMany();
     const { count: deletAssig } = await this.prisma.stopAssignment.deleteMany();
-    const { count: deletLogistic } = await this.prisma.logisticsOrigin.deleteMany();
+    // const { count: deletLogistic } =
+    //   await this.prisma.logisticsOrigin.deleteMany();
 
     return {
       deliveryCommandV2: co,
       deliveryStop: c,
       // courier: deletCourier,
       deletAssig: deletAssig,
-      logisticsOrigin: deletLogistic
+      // logisticsOrigin: deletLogistic,
     };
   }
 
@@ -134,10 +135,14 @@ export class DeliveryCommandsV2Controller {
 
   @Get('base/active')
   @Public()
-  async listActiveCommands(
-    @Query() query: ListActiveCommandsDto,
-  ) {
+  async listActiveCommands(@Query() query: ListActiveCommandsDto) {
     return this.listActiveCommandsQuery.execute(query);
+  }
+
+  @Get('business/:businessId/dispatches')
+  @Public()
+  getBusinessDispatchesAccepted(@Param('businessId') businessId: string) {
+    return this.listActiveCommandsQuery.getCommandListByBusinessId(businessId);
   }
 
   // @Patch(':id/base/assigned')

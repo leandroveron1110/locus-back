@@ -47,7 +47,7 @@ export class CourierCommandService {
           phone: dto.phone?.trim() || null,
           vehicleType: dto.vehicleType ?? VehicleType.MOTORCYCLE,
           status: CourierStatus.ACTIVE,
-          isAvailable: false, // Empieza fuera de turno hasta que marque que está trabajando
+          isAvailable: dto.isAvailable, // Empieza fuera de turno hasta que marque que está trabajando
         },
         select: COURIER_SAFE_SELECT,
       });

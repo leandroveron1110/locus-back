@@ -10,7 +10,12 @@ import {
 } from './list-active-commands.result';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { DestinationStatus } from 'src/cores/delivery-stop-core/public';
-import { COMMAND_LIST_ITEM_SELECT, mapCommandToListItems } from './types/command-list-item.projection';
+import {
+  COMMAND_LIST_ITEM_SELECT,
+  mapCommandToListItems,
+} from './types/command-list-item.projection';
+import { DeliveryCommandListResult } from 'src/delivery-command/dtos/response/command-list.result';
+import { mapCommandToListItemLogistics } from './types/command-list-item-logistics.projection';
 
 interface CommandCursor {
   id: string;
@@ -108,6 +113,36 @@ export class ListActiveCommandsQuery {
     }
 
     return mapCommandToListItems(command);
+  }
+
+  async getCommandListByBusinessId(
+    businessId: string,
+  ): Promise<DeliveryCommandListResult[]> {
+    const commands = await this.prisma.deliveryCommandV2.findMany({
+      where: {
+        logisticsOriginId: businessId,
+
+        logisticsStatus: {
+          notIn: ['COMPLETED', 'CANCELLED'],
+        },
+
+        stops: {
+          some: {
+            status: {
+              notIn: ['DELIVERED', 'FAILED', 'CANCELLED'],
+            },
+          },
+        },
+      },
+
+      select: COMMAND_LIST_ITEM_SELECT,
+
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    return commands.map(mapCommandToListItemLogistics);
   }
 
   // ==================================================

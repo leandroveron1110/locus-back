@@ -1500,11 +1500,9 @@ model LogisticsOrigin {
   id String @id @default(uuid())
 
   /// Comercio de Hunay asociado, si existe.
-  /// Es único porque este diseño contempla un origen por comercio.
-  /// Si en el futuro necesitamos sucursales, habrá que quitar @unique.
-  businessId String? @unique
+  businessId String?
 
-  // Empresa propietaria de este origen.
+  /// Empresa propietaria de este origen.
   deliveryCompanyId String
 
   name  String
@@ -1525,13 +1523,34 @@ model LogisticsOrigin {
   /// Solicitudes que utilizaron este origen.
   commands DeliveryCommandV2[]
 
-  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId], references: [id], onDelete: Restrict)
-  logisticsNode   LogisticsNode?  @relation(fields: [logisticsNodeId], references: [id])
+  /// Acceso independiente a Hunay Go.
+  account LogisticsOriginAccount?
+
+  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId],references: [id],onDelete: Restrict)
+
+  logisticsNode LogisticsNode? @relation(fields: [logisticsNodeId],references: [id])
+
   logisticsNodeId String?
 
-  // Un comercio puede tener un origen por empresa.
+  @@unique([businessId, deliveryCompanyId])
   @@index([deliveryCompanyId, isActive, name])
   @@index([phone])
+}
+
+model LogisticsOriginAccount {
+  id String @id @default(uuid())
+
+  /// Un acceso independiente por origen.
+  logisticsOriginId String @unique
+
+  email        String @unique
+  passwordHash String
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logisticsOrigin LogisticsOrigin @relation(fields: [logisticsOriginId],references: [id],onDelete: Cascade)
 }
 
 // ============================================================

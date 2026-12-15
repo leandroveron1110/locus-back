@@ -44,6 +44,7 @@ export class UpdateBusinessStatusService {
       'BUSINESS',
       current.businessStatus,
       input.status,
+      current.logisticsOriginId
     );
   }
 }

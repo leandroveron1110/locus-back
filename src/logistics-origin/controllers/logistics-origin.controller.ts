@@ -56,6 +56,22 @@ export class LogisticsOriginController {
     return this.query.findById(id, deliveryCompanyId);
   }
 
+  @Get('business/:id')
+  @Public()
+  async findOneByBusinessId(
+    @Param('id') id: string,
+  ) {
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+
+    console.log(`deliverycompanyid -> ${deliveryCompanyId}`)
+
+    if(!deliveryCompanyId) {
+      throw new Error(`No exite la compania`)
+    }
+
+    return this.query.findOneByBusinessId(id, deliveryCompanyId);
+  }
+
   /**
    * Actualizar un origen.
    */

@@ -80,14 +80,19 @@ export class PrismaDeliveryStopRepository
     stopId: string,
     deliveryCompanyId: string,
   ): Promise<DeliveryStopStatusRecord | null> {
-    const stop = await this.db.deliveryStop.findFirst({
+    const stop = await this.prisma.deliveryStop.findUnique({
       where: {
         id: stopId,
-        deliveryCompanyId,
       },
       select: {
         id: true,
         status: true,
+        command: {
+          select: {
+            logisticsOriginId: true,
+            id: true,
+          },
+        },
       },
     });
 
@@ -98,14 +103,15 @@ export class PrismaDeliveryStopRepository
     return {
       stopId: stop.id,
       status: stop.status as DeliveryStopStatus,
+      logisticsOriginId: stop.command.logisticsOriginId,
+      commandId: stop.command.id,
     };
   }
 
   async accept(stopId: string, deliveryCompanyId: string): Promise<boolean> {
-    const result = await this.db.deliveryStop.updateMany({
+    const result = await this.prisma.deliveryStop.updateMany({
       where: {
         id: stopId,
-        deliveryCompanyId,
         status: PrismaStopStatus.ASSIGNED,
       },
       data: {
@@ -121,7 +127,7 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     occurredAt: Date,
   ): Promise<boolean> {
-    const result = await this.db.deliveryStop.updateMany({
+    const result = await this.prisma.deliveryStop.updateMany({
       where: {
         id: stopId,
         deliveryCompanyId,
@@ -172,7 +178,7 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     failureReason: string,
   ): Promise<boolean> {
-    const result = await this.db.deliveryStop.updateMany({
+    const result = await this.prisma.deliveryStop.updateMany({
       where: {
         id: stopId,
         deliveryCompanyId,
@@ -274,7 +280,7 @@ export class PrismaDeliveryStopRepository
     stopId: string,
     deliveryCompanyId: string,
   ): Promise<DeliveryStopDestinationRecord | null> {
-    const stop = await this.db.deliveryStop.findUnique({
+    const stop = await this.prisma.deliveryStop.findUnique({
       where: {
         id: stopId,
         deliveryCompanyId,
@@ -306,7 +312,7 @@ export class PrismaDeliveryStopRepository
   // --------------------------------------------------
 
   async updateDestination(record: UpdateDestinationRecord): Promise<boolean> {
-    const updated = await this.db.deliveryStop.updateMany({
+    const updated = await this.prisma.deliveryStop.updateMany({
       where: {
         id: record.stopId,
       },
@@ -321,7 +327,6 @@ export class PrismaDeliveryStopRepository
       },
     });
     return updated.count === 1;
-
   }
 
   // --------------------------------------------------
@@ -335,7 +340,7 @@ export class PrismaDeliveryStopRepository
     actorId: string | null,
     confirmedAt: Date,
   ): Promise<boolean> {
-    const result = await this.db.deliveryStop.updateMany({
+    const result = await this.prisma.deliveryStop.updateMany({
       where: {
         id: stopId,
         deliveryCompanyId,

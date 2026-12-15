@@ -15,6 +15,7 @@ export interface CommandStopRealtimeContext {
   deliveryCompanyId: string;
   isStopAssigned: boolean;
   assignedCourierId: string | null;
+  logisticsOriginId: string | null;
 }
 @Injectable()
 export class PrismaDeliveryAssignmentRepository
@@ -97,6 +98,7 @@ export class PrismaDeliveryAssignmentRepository
         id: true,
         deliveryCompanyId: true,
         logisticsNodeId: true,
+        logisticsOriginId: true,
         stops: {
           where: { id: params.stopId },
           take: 1,
@@ -127,6 +129,7 @@ export class PrismaDeliveryAssignmentRepository
       deliveryCompanyId: command.deliveryCompanyId,
       isStopAssigned,
       assignedCourierId: targetStop?.activeCourierId ?? null,
+      logisticsOriginId: command.logisticsOriginId
     };
   }
   /**

@@ -3,6 +3,8 @@ import { DeliveryStopStatus } from '../domain/enums/delivery-stop.enum';
 export class DeliveryStopStatusUpdatedSignal {
   constructor(
     public readonly stopId: string,
+    public readonly logisticsOriginId: string | null,
+    public readonly commandId: string,
     public readonly previousStatus: DeliveryStopStatus,
     public readonly newStatus: DeliveryStopStatus,
   ) {

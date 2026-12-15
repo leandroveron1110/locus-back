@@ -236,7 +236,10 @@ export class PrismaDeliveryCommandRepository
     if (record.businessId) {
       const logistics = await this.db.logisticsOrigin.findUnique({
         where: {
-          businessId: record.businessId,
+          businessId_deliveryCompanyId: {
+            businessId: record.businessId,
+            deliveryCompanyId: record.deliveryCompanyId
+          }
         },
         select: {
           id: true,
@@ -245,7 +248,7 @@ export class PrismaDeliveryCommandRepository
       });
 
       if (logistics) {
-        record.logisticsOriginId = record.logisticsOriginId ?? logistics.id;
+        record.logisticsOriginId = logistics.id;
 
         if (logistics.logisticsNodeId) {
           record.nodeId = logistics.logisticsNodeId;
@@ -328,6 +331,7 @@ export class PrismaDeliveryCommandRepository
 
     return {
       commandId: command.id,
+      logisticsOriginId: record.logisticsOriginId,
       source: command.source as CommandSource,
       deliveryCompanyId: command.deliveryCompanyId,
       logisticsStatus: command.logisticsStatus as LogisticsCommandStatus,
@@ -363,6 +367,7 @@ export class PrismaDeliveryCommandRepository
         id: true,
         businessStatus: true,
         logisticsStatus: true,
+        logisticsOriginId: true,
       },
     });
 
@@ -372,6 +377,7 @@ export class PrismaDeliveryCommandRepository
       commandId: command.id,
       businessStatus: command.businessStatus as BusinessCommandStatus | null,
       logisticsStatus: command.logisticsStatus as LogisticsCommandStatus,
+      logisticsOriginId: command.logisticsOriginId
     };
   }
 

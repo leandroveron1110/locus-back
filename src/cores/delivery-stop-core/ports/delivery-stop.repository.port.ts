@@ -29,6 +29,8 @@ export interface CreatedDeliveryStop {
 export interface DeliveryStopStatusRecord {
   readonly stopId: string;
   readonly status: DeliveryStopStatus;
+  readonly commandId: string;
+  readonly logisticsOriginId: string | null;
 }
 
 export interface DeliveryStopDestinationRecord {

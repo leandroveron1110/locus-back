@@ -9,6 +9,7 @@ export class DeliveryCommandStatusUpdatedSignal {
     public readonly statusType: 'BUSINESS' | 'LOGISTICS',
     public readonly previousStatus: BusinessCommandStatus | LogisticsCommandStatus | null,
     public readonly newStatus: BusinessCommandStatus | LogisticsCommandStatus,
+    public readonly logisticsOriginId: string | null
   ) {
     Object.freeze(this);
   }

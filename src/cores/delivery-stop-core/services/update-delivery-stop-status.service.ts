@@ -60,6 +60,8 @@ export class UpdateDeliveryStopStatusService {
       data: {
         signal: new DeliveryStopStatusUpdatedSignal(
           input.stopId,
+          current.logisticsOriginId,
+          current.commandId,
           current.status,
           DeliveryStopStatus.ACCEPTED,
         ),
@@ -112,6 +114,8 @@ export class UpdateDeliveryStopStatusService {
       data: {
         signal: new DeliveryStopStatusUpdatedSignal(
           input.stopId,
+          current.logisticsOriginId,
+          current.commandId,
           current.status,
           DeliveryStopStatus.PICKED_UP,
         ),
@@ -164,6 +168,8 @@ export class UpdateDeliveryStopStatusService {
       data: {
         signal: new DeliveryStopStatusUpdatedSignal(
           input.stopId,
+          current.logisticsOriginId,
+          current.commandId,
           current.status,
           DeliveryStopStatus.DELIVERED,
         ),
@@ -216,6 +222,8 @@ export class UpdateDeliveryStopStatusService {
       data: {
         signal: new DeliveryStopStatusUpdatedSignal(
           input.stopId,
+          current.logisticsOriginId,
+          current.commandId,
           current.status,
           DeliveryStopStatus.FAILED,
         ),
@@ -268,6 +276,8 @@ export class UpdateDeliveryStopStatusService {
       data: {
         signal: new DeliveryStopStatusUpdatedSignal(
           input.stopId,
+          current.logisticsOriginId,
+          current.commandId,
           current.status,
           DeliveryStopStatus.CANCELLED,
         ),
