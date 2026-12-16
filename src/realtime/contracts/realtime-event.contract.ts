@@ -25,6 +25,7 @@ export const LOGISTICS_ORIGIN_EVENTS = {
   LOGISTICS_ORIGIN_REASSIGN_COMMAND: "logistics-origin.reassign.command",
 
   STOP_STATUS_UPDATED: "logistics-origin.stop.status.updated",
+  STOP_STATUS_UPDATED_ASSING: "logistics-origin.stop.status.updated.assing",
   STOP_DESTINATION_UPDATED: "logistics-origin.stop.destination.updated",
 } as const;
 

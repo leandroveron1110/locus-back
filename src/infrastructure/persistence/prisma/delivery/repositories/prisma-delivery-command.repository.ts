@@ -217,7 +217,7 @@ export class PrismaDeliveryCommandRepository
   }
 
   async existsActiveCompany(deliveryCompanyId: string): Promise<boolean> {
-    const company = await this.db.deliveryCompany.findUnique({
+    const company = await this.prisma.deliveryCompany.findUnique({
       where: {
         id: deliveryCompanyId,
       },

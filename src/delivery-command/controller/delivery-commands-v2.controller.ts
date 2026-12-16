@@ -69,10 +69,16 @@ export class DeliveryCommandsV2Controller {
       ...comand,
       source: CommandSource.BUSINESS_APP,
     };
-    return this.deliveryCommandWorkflow.createByBusiness({
-      stops: stops,
-      command: comandCreate,
-    });
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+    if(deliveryCompanyId) {
+      comand.deliveryCompanyId =  deliveryCompanyId
+      return this.deliveryCommandWorkflow.createByBusiness({
+        stops: stops,
+        command: comandCreate,
+      });
+    }
+
+    throw new Error(`Sin compania de delivery`)
   }
 
   @Post('assig')

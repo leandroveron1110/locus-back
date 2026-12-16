@@ -48,6 +48,10 @@ export class CreateDeliveryBusinessCommandDtoV2 {
 
   @IsOptional()
   @IsString()
+  logisticsOriginId?: string
+
+  @IsOptional()
+  @IsString()
   orderId?: string;
 
   @IsOptional()

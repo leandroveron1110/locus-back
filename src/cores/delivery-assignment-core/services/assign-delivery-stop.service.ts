@@ -116,6 +116,11 @@ export class AssignDeliveryStopService {
       assignedByType: input.assignedByType,
       assignedById: input.assignedById,
       occurredAt: commit.assignedAt,
+      logisticsOriginId: stop.logisticsOriginId,
+      commandId: stop.commandId,
+      courierNumber: courier.courierNumber,
+      fullName: courier.fullName,
+      phone: courier.phone
     };
 
     return {

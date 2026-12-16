@@ -40,10 +40,11 @@ export const DELIVERY_CREATION_TRANSACTION = Symbol(
       useFactory: (
         service: AssignDeliveryStopService,
         nodeGateway: NodeGateway,
+        logisticsOriginGateway: LogisticsOriginGateway
       ) => {
-        return new AssignDeliveryStopOrchestrator(service, nodeGateway);
+        return new AssignDeliveryStopOrchestrator(service, nodeGateway, logisticsOriginGateway);
       },
-      inject: [AssignDeliveryStopService, NodeGateway],
+      inject: [AssignDeliveryStopService, NodeGateway, LogisticsOriginGateway],
     },
 
     {

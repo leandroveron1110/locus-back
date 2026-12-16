@@ -1543,14 +1543,15 @@ model LogisticsOriginAccount {
   /// Un acceso independiente por origen.
   logisticsOriginId String @unique
 
-  email        String @unique
+  username     String  @unique
+  phone        String? @unique
   passwordHash String
 
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  logisticsOrigin LogisticsOrigin @relation(fields: [logisticsOriginId],references: [id],onDelete: Cascade)
+  logisticsOrigin LogisticsOrigin @relation(fields: [logisticsOriginId], references: [id], onDelete: Cascade)
 }
 
 // ============================================================

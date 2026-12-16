@@ -23,7 +23,19 @@ export interface CreateDeliveryStopRecord {
 }
 
 export interface CreatedDeliveryStop {
-  readonly stopId: string;
+  id: string;
+
+  commandId: string;
+  deliveryCompanyId: string;
+  destinationAddress?: string | undefined;
+  destinationLatitude?: number | undefined;
+  destinationLongitude?: number | undefined;
+  quotedCost?: number | undefined;
+  paymentAmount?: number | undefined;
+  distanceKm?: number | undefined;
+  destinationStatus: DestinationStatus;
+  status: DeliveryStopStatus;
+  notes: string | undefined;
 }
 
 export interface DeliveryStopStatusRecord {
@@ -66,7 +78,7 @@ export interface UpdateDestinationRecord {
 export interface DeliveryStopRepositoryPort {
   createMany(
     records: readonly CreateDeliveryStopRecord[],
-  ): Promise<readonly CreatedDeliveryStop[]>;
+  ): Promise<CreatedDeliveryStop[]>;
 
   findStatusById(
     stopId: string,

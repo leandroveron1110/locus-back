@@ -14,6 +14,7 @@ import { User } from './decorators/user.decorator';
 import { TOKENS } from 'src/common/constants/tokens';
 import { CreateUserDto } from 'src/users/dto/Request/create-user.dto';
 import { Public } from './decorators/public.decorator';
+import { LoginLogisticsOriginDto } from './dto/login-logistics-origin.dto';
 
 @Controller('auth') // Las rutas de este controlador comenzarán con /auth
 export class AuthController {
@@ -87,6 +88,15 @@ export class AuthController {
   }) {
     console.log("login co", loginDto)
     return this.authService.loginDeliveryCourier(loginDto);
+  }
+
+  // -------------------------------
+  // Login punto de despacho (Hunay Go)
+  // -------------------------------
+  @Post('login/logistics-origin')
+  @Public()
+  async loginLogisticsOrigin(@Body() loginDto: LoginLogisticsOriginDto) {
+    return this.authService.loginLogisticsOrigin(loginDto);
   }
 
   @Post('login/admin')

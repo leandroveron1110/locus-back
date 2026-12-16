@@ -38,7 +38,7 @@ export class PrismaDeliveryStopRepository
 
   async createMany(
     records: readonly CreateDeliveryStopRecord[],
-  ): Promise<readonly CreatedDeliveryStop[]> {
+  ): Promise<CreatedDeliveryStop[]> {
     if (records.length === 0) {
       return [];
     }
@@ -64,12 +64,42 @@ export class PrismaDeliveryStopRepository
       })),
       select: {
         id: true,
+          commandId: true,
+        deliveryCompanyId: true,
+
+        destinationAddress: true,
+        destinationLatitude: true,
+        destinationLongitude: true,
+
+        destinationStatus: true,
+
+        distanceKm: true,
+        quotedCost: true,
+        paymentAmount: true,
+
+        status: true,
+
+        notes: true,
       },
     });
 
-    return created.map((stop) => ({
-      stopId: stop.id,
-    }));
+    return created.map((d)=> {
+      return {
+        commandId: d.commandId,
+        deliveryCompanyId: d.deliveryCompanyId,
+        destinationStatus: d.destinationStatus as DestinationStatus,
+        id: d.id,
+        notes: d.notes || undefined,
+        status: d.status as DeliveryStopStatus,
+        destinationAddress: d.destinationAddress || undefined,
+        destinationLatitude: d.destinationLatitude || undefined,
+        destinationLongitude: d.destinationLongitude || undefined,
+        distanceKm: d.distanceKm || undefined,
+        paymentAmount: d.paymentAmount || undefined,
+        quotedCost: d.quotedCost || undefined
+        
+      }
+    })
   }
 
   // --------------------------------------------------

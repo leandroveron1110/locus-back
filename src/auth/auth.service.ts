@@ -19,6 +19,8 @@ import { IDeliveryService } from 'src/delivery/interfaces/delivery-service.inter
 import { EmployeesService } from 'src/employees/services/employees.service';
 import { IBusinessQueryService } from 'src/business/interfaces/business.interface';
 import { CourierCommandService } from 'src/courier/courier-command.service';
+import { LoginLogisticsOriginDto } from './dto/login-logistics-origin.dto';
+import { LogisticsOriginAccountService } from 'src/logistics-origin/services/commands/logistics-origin-account.service';
 
 @Injectable()
 export class AuthService implements IAuthService {
@@ -37,6 +39,8 @@ export class AuthService implements IAuthService {
     private businessService: IBusinessQueryService,
 
     private employeesService: EmployeesService,
+
+    private logisticsOriginAccount: LogisticsOriginAccountService
   ) {}
 
   // -------------------------------
@@ -287,4 +291,24 @@ export class AuthService implements IAuthService {
     const user = await this.usersService.findById(userId);
     return LoginResponseDto.fromPrisma(user);
   }
+
+  async loginLogisticsOrigin(loginDto: LoginLogisticsOriginDto) {
+  const account = await this.logisticsOriginAccount.login(
+    loginDto.username,
+    loginDto.password,
+  );
+
+  const payload: JwtPayload = {
+    sub: account.id,
+    rol: 'OWNER', // O el rol que uses en tu JwtPayload
+    email: account.username,
+    businesses: [],
+    deliveries: [],
+  };
+
+  return {
+    account,
+    accessToken: this.jwtService.sign(payload),
+  };
+}
 }

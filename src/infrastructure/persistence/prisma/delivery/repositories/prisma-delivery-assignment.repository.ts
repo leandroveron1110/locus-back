@@ -36,23 +36,26 @@ export class PrismaDeliveryAssignmentRepository
   ): Promise<DeliveryAssignmentContext> {
     const [stopRecord, courierRecord] = await Promise.all([
       this.prisma.deliveryStop.findUnique({
-        where: {
-          id: stopId,
-        },
+        where: { id: stopId },
         select: {
-          id: true,
           deliveryCompanyId: true,
           activeCourierId: true,
           status: true,
+          command: {
+            select: {
+              id: true,
+              logisticsOriginId: true,
+            },
+          },
         },
       }),
 
       this.prisma.courier.findUnique({
-        where: {
-          id: courierId,
-        },
+        where: { id: courierId },
         select: {
-          id: true,
+          fullName: true,
+          courierNumber: true,
+          phone: true,
           deliveryCompanyId: true,
           status: true,
           isAvailable: true,
@@ -60,76 +63,72 @@ export class PrismaDeliveryAssignmentRepository
       }),
     ]);
 
-    const stop: DeliveryStopAssignmentModel | null = stopRecord
-      ? {
-          id: stopRecord.id,
-          deliveryCompanyId: stopRecord.deliveryCompanyId,
-          activeCourierId: stopRecord.activeCourierId,
-          status: stopRecord.status,
-        }
-      : null;
-
-    const courier: CourierEligibilityModel | null = courierRecord
-      ? {
-          id: courierRecord.id,
-          deliveryCompanyId: courierRecord.deliveryCompanyId,
-          status: courierRecord.status,
-          isAvailable: courierRecord.isAvailable,
-        }
-      : null;
-
     return {
-      stop,
-      courier,
+      stop: stopRecord
+        ? {
+            id: stopId,
+            deliveryCompanyId: stopRecord.deliveryCompanyId,
+            activeCourierId: stopRecord.activeCourierId,
+            status: stopRecord.status,
+            logisticsOriginId: stopRecord.command.logisticsOriginId,
+            commandId: stopRecord.command.id,
+          }
+        : null,
+      courier: courierRecord
+        ? {
+            id: courierId,
+            fullName: courierRecord.fullName,
+            courierNumber: courierRecord.courierNumber,
+            phone: courierRecord.phone,
+            deliveryCompanyId: courierRecord.deliveryCompanyId,
+            status: courierRecord.status,
+            isAvailable: courierRecord.isAvailable,
+          }
+        : null,
     };
   }
-
   async getRealtimeContextByCommand(params: {
     commandId: string;
     stopId: string;
     deliveryCompanyId: string;
   }): Promise<CommandStopRealtimeContext | null> {
-    const command = await this.prisma.deliveryCommandV2.findFirst({
+    const stop = await this.prisma.deliveryStop.findUnique({
       where: {
-        id: params.commandId,
-        deliveryCompanyId: params.deliveryCompanyId,
+        id: params.stopId,
+        commandId: params.commandId,
       },
       select: {
-        id: true,
-        deliveryCompanyId: true,
-        logisticsNodeId: true,
-        logisticsOriginId: true,
-        stops: {
-          where: { id: params.stopId },
-          take: 1,
+        status: true,
+        activeCourierId: true,
+        command: {
           select: {
             id: true,
-            status: true,
-            activeCourierId: true,
+            deliveryCompanyId: true,
+            logisticsNodeId: true,
+            logisticsOriginId: true,
           },
         },
       },
     });
 
-    if (!command) {
+    if (!stop) {
       return null;
     }
 
-    const targetStop = command.stops[0];
     const isStopAssigned = Boolean(
-      targetStop?.activeCourierId ||
-        (targetStop?.status &&
-          targetStop.status !== 'PENDING' &&
-          targetStop.status !== 'ACCEPTED'),
+      stop.activeCourierId ||
+        (stop.status &&
+          stop.status !== 'PENDING' &&
+          stop.status !== 'ACCEPTED'),
     );
 
     return {
-      commandId: command.id,
-      nodeId: command.logisticsNodeId ?? null,
-      deliveryCompanyId: command.deliveryCompanyId,
+      commandId: stop.command.id,
+      nodeId: stop.command.logisticsNodeId ?? null,
+      deliveryCompanyId: stop.command.deliveryCompanyId,
       isStopAssigned,
-      assignedCourierId: targetStop?.activeCourierId ?? null,
-      logisticsOriginId: command.logisticsOriginId
+      assignedCourierId: stop.activeCourierId ?? null,
+      logisticsOriginId: stop.command.logisticsOriginId,
     };
   }
   /**

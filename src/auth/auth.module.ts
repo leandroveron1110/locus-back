@@ -15,6 +15,7 @@ import { DeliveryModule } from 'src/delivery/delivery.module';
 import { EmployeesModule } from 'src/employees/employees.module';
 import { BusinessModule } from 'src/business/business.module';
 import { CourierModule } from 'src/courier/courier.module';
+import { LogisticsOriginModule } from 'src/logistics-origin/logistic-origin.module';
 
 @Module({
   imports: [
@@ -27,6 +28,8 @@ import { CourierModule } from 'src/courier/courier.module';
     DeliveryModule,
 
     EmployeesModule,
+
+    LogisticsOriginModule,
 
     BusinessModule,
 

@@ -19,6 +19,9 @@ export type StopAssignmentStatus =
 export interface DeliveryStopAssignmentModel {
   readonly id: string;
   readonly deliveryCompanyId: string;
+  readonly logisticsOriginId: string | null;
+
+  readonly commandId: string;
 
   readonly activeCourierId: string | null;
   readonly status: DeliveryStopStatus;

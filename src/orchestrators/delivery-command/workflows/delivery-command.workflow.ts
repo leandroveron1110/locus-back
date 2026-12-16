@@ -14,7 +14,7 @@ import { DeliveryCreationTransactionPort } from 'src/infrastructure/persistence/
 import { NodeGateway } from 'src/realtime/gatways/node.gateway';
 import { LogisticsOriginGateway } from 'src/realtime/gatways/logistics-origin.gateway';
 
-import { DELIVERY_EVENTS } from 'src/realtime/contracts/realtime-event.contract';
+import { DELIVERY_EVENTS, LOGISTICS_ORIGIN_EVENTS } from 'src/realtime/contracts/realtime-event.contract';
 
 import { ListActiveCommandsQuery } from 'src/delivery-command/services/query/list-active-commands/list-active-commands.query';
 
@@ -64,10 +64,6 @@ export class DeliveryCommandWorkflow {
       return { command, stops };
     });
 
-    console.log(
-      `Solicitud logística creada: ${result.command.commandId} con ${result.stops.stopIds.length} paradas`,
-    );
-
     // Disparamos la notificación sin bloquear la respuesta.
     void this.publishDeliveryCreated({
       commandId: result.command.commandId,
@@ -75,6 +71,20 @@ export class DeliveryCommandWorkflow {
       nodeId: input.command.nodeId,
       logisticsOriginId: input.command.logisticsOriginId,
     });
+
+    if(result.command.logisticsOriginId) {
+      const command = result.command;
+      const stops = result.stops;
+      void this.logisticsOriginGateway.emitToLogisticsOrigin(
+        result.command.logisticsOriginId,
+        LOGISTICS_ORIGIN_EVENTS.LOGISTICS_ORIGIN_CREATE_COMMAND,
+        {
+          command,
+          stops
+        }
+      )
+    }
+
 
     return result;
   }
