@@ -197,9 +197,7 @@ export class PrismaDeliveryAssignmentRepository
             where: {
               id: input.stopId,
               deliveryCompanyId: input.deliveryCompanyId,
-              status: {
-                in: [DeliveryStopStatus.PENDING, DeliveryStopStatus.ACCEPTED],
-              },
+              status: DeliveryStopStatus.PENDING,
               activeCourierId: null,
             },
             data: {
@@ -215,25 +213,24 @@ export class PrismaDeliveryAssignmentRepository
             };
           }
 
-          // 3. Registrar el historial dentro de la misma transacción.
-          const assignment = await tx.stopAssignment.create({
-            data: {
-              stopId: input.stopId,
-              courierId: input.courierId,
-              status: 'ASSIGNED',
-              assignedByType: input.assignedByType,
-              assignedById: input.assignedById,
-            },
-            select: {
-              id: true,
-              assignedAt: true,
-            },
-          });
+          // esto se pasara a un evento para que la consutla seamas rapida
+          // // 3. Registrar el historial dentro de la misma transacción.
+          // const assignment = await tx.stopAssignment.create({
+          //   data: {
+          //     stopId: input.stopId,
+          //     courierId: input.courierId,
+          //     status: 'ASSIGNED',
+          //     assignedByType: input.assignedByType,
+          //     assignedById: input.assignedById,
+          //   },
+          //   select: {
+          //     id: true,
+          //     assignedAt: true,
+          //   },
+          // });
 
           return {
-            success: true,
-            assignmentId: assignment.id,
-            assignedAt: assignment.assignedAt,
+            success: true
           };
         },
         {

@@ -20,8 +20,6 @@ export interface CommitDeliveryStopAssignmentInput {
 export type CommitDeliveryStopAssignmentResult =
   | {
       readonly success: true;
-      readonly assignmentId: string;
-      readonly assignedAt: Date;
     }
   | {
       readonly success: false;

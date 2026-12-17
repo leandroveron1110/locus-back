@@ -120,6 +120,18 @@ export class DeliveryCommandWorkflow {
       nodeId: input.command.nodeId,
       logisticsOriginId: input.command.logisticsOriginId,
     });
+     if(result.command.logisticsOriginId) {
+      const command = result.command;
+      const stops = result.stops;
+      void this.logisticsOriginGateway.emitToLogisticsOrigin(
+        result.command.logisticsOriginId,
+        LOGISTICS_ORIGIN_EVENTS.LOGISTICS_ORIGIN_CREATE_COMMAND,
+        {
+          command,
+          stops
+        }
+      )
+    }
     return result;
   }
 

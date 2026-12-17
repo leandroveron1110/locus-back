@@ -92,7 +92,6 @@ export interface DeliveryStopRepositoryPort {
     occurredAt: Date,
   ): Promise<boolean>;
 
-  accept(stopId: string, deliveryCompanyId: string): Promise<boolean>;
   pickUp(
     stopId: string,
     deliveryCompanyId: string,

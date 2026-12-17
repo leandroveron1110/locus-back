@@ -35,7 +35,6 @@ export class AssignDeliveryStopOrchestrator {
         input.nodeId,
         DELIVERY_EVENTS.DELIVERY_COMMAND_ASSIGNED,
         {
-          assignmentId: result.data.signal.assignmentId,
           stopId: result.data.signal.stopId,
           courierId: result.data.signal.courierId,
         },
@@ -55,7 +54,7 @@ export class AssignDeliveryStopOrchestrator {
         }
         );
       }
-      return { assignmentId: result.data.signal.assignmentId };
+      return { assingn: true };
     }
   }
 }

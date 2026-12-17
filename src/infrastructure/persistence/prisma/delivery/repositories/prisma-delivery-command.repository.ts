@@ -339,16 +339,6 @@ export class PrismaDeliveryCommandRepository
   }
 
   async updateLogisticsStatusAccept(commandId: string): Promise<void> {
-    await this.db.deliveryStop.updateMany({
-      where: {
-        commandId,
-        status: 'PENDING',
-      },
-      data: {
-        status: 'ACCEPTED',
-      },
-    });
-
     await this.db.deliveryCommandV2.update({
       where: {
         id: commandId,
@@ -361,7 +351,7 @@ export class PrismaDeliveryCommandRepository
   }
 
   async findStatusesById(commandId: string): Promise<CommandStatuses | null> {
-    const command = await this.db.deliveryCommandV2.findUnique({
+    const command = await this.prisma.deliveryCommandV2.findUnique({
       where: { id: commandId },
       select: {
         id: true,
@@ -382,7 +372,7 @@ export class PrismaDeliveryCommandRepository
   }
 
   async areAllDeliveryStopsFinished(commandId: string): Promise<boolean> {
-    const deliveryStops = await this.db.deliveryStop.findMany({
+    const deliveryStops = await this.prisma.deliveryStop.findMany({
       where: {
         commandId,
       },

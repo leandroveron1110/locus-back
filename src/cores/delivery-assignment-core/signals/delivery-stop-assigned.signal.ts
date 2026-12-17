@@ -11,12 +11,7 @@ export interface DeliveryStopAssignedSignal {
   readonly logisticsOriginId: string | null;
   readonly commandId: string;
   readonly deliveryCompanyId: string;
-  readonly assignmentId: string;
 
-  readonly assignedByType: string;
-  readonly assignedById: string | null;
-
-  readonly occurredAt: Date;
 }
 
 export type DeliveryAssignmentResult<T> =

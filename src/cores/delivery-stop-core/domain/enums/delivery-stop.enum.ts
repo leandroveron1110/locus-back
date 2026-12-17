@@ -6,7 +6,6 @@ export enum DestinationStatus {
 export enum DeliveryStopStatus {
   PENDING = 'PENDING',
   ASSIGNED = 'ASSIGNED',
-  ACCEPTED = 'ACCEPTED',
   PICKED_UP = 'PICKED_UP',
   DELIVERED = 'DELIVERED',
   FAILED = 'FAILED',

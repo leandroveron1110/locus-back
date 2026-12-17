@@ -64,7 +64,7 @@ export class PrismaDeliveryStopRepository
       })),
       select: {
         id: true,
-          commandId: true,
+        commandId: true,
         deliveryCompanyId: true,
 
         destinationAddress: true,
@@ -83,7 +83,7 @@ export class PrismaDeliveryStopRepository
       },
     });
 
-    return created.map((d)=> {
+    return created.map((d) => {
       return {
         commandId: d.commandId,
         deliveryCompanyId: d.deliveryCompanyId,
@@ -96,10 +96,9 @@ export class PrismaDeliveryStopRepository
         destinationLongitude: d.destinationLongitude || undefined,
         distanceKm: d.distanceKm || undefined,
         paymentAmount: d.paymentAmount || undefined,
-        quotedCost: d.quotedCost || undefined
-        
-      }
-    })
+        quotedCost: d.quotedCost || undefined,
+      };
+    });
   }
 
   // --------------------------------------------------
@@ -138,20 +137,6 @@ export class PrismaDeliveryStopRepository
     };
   }
 
-  async accept(stopId: string, deliveryCompanyId: string): Promise<boolean> {
-    const result = await this.prisma.deliveryStop.updateMany({
-      where: {
-        id: stopId,
-        status: PrismaStopStatus.ASSIGNED,
-      },
-      data: {
-        status: PrismaStopStatus.ACCEPTED,
-      },
-    });
-
-    return result.count === 1;
-  }
-
   async pickUp(
     stopId: string,
     deliveryCompanyId: string,
@@ -161,7 +146,7 @@ export class PrismaDeliveryStopRepository
       where: {
         id: stopId,
         deliveryCompanyId,
-        status: PrismaStopStatus.ACCEPTED,
+        status: PrismaStopStatus.ASSIGNED,
       },
       data: {
         status: PrismaStopStatus.PICKED_UP,
@@ -177,30 +162,28 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     occurredAt: Date,
   ): Promise<boolean> {
-    const result = await this.db.deliveryStop.updateMany({
-      where: {
-        id: stopId,
-        deliveryCompanyId,
-        status: PrismaStopStatus.PICKED_UP,
-      },
-      data: {
-        status: PrismaStopStatus.DELIVERED,
-        deliveredAt: occurredAt,
-      },
-    });
+    try {
+      const result = await this.prisma.deliveryStop.update({
+        where: {
+          id: stopId,
+          status: PrismaStopStatus.PICKED_UP,
+        },
+        data: {
+          status: PrismaStopStatus.DELIVERED,
+          deliveredAt: occurredAt,
+        },
+      });
+      return true;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return false;
+      }
 
-    if (result.count !== 1) return false;
-
-    await this.db.stopAssignment.updateMany({
-      where: {
-        stopId,
-      },
-      data: {
-        status: StopAssignmentStatus.COMPLETED,
-      },
-    });
-
-    return true;
+      throw error;
+    }
   }
 
   async fail(
@@ -208,26 +191,35 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     failureReason: string,
   ): Promise<boolean> {
-    const result = await this.prisma.deliveryStop.updateMany({
-      where: {
-        id: stopId,
-        deliveryCompanyId,
-        status: {
-          in: [
-            PrismaStopStatus.PENDING,
-            PrismaStopStatus.ASSIGNED,
-            PrismaStopStatus.ACCEPTED,
-            PrismaStopStatus.PICKED_UP,
-          ],
+    try {
+      await this.prisma.deliveryStop.update({
+        where: {
+          id: stopId,
+          deliveryCompanyId,
+          status: {
+            in: [
+              PrismaStopStatus.PENDING,
+              PrismaStopStatus.ASSIGNED,
+              PrismaStopStatus.PICKED_UP,
+            ],
+          },
         },
-      },
-      data: {
-        status: PrismaStopStatus.FAILED,
-        failureReason,
-      },
-    });
+        data: {
+          status: PrismaStopStatus.FAILED,
+          failureReason,
+        },
+      });
+      return true;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return false;
+      }
 
-    return result.count === 1;
+      throw error;
+    }
   }
 
   async cancel(
@@ -235,36 +227,31 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     occurredAt: Date,
   ): Promise<boolean> {
-    const result = await this.db.deliveryStop.updateMany({
-      where: {
-        id: stopId,
-        deliveryCompanyId,
-        status: {
-          in: [
-            PrismaStopStatus.PENDING,
-            PrismaStopStatus.ASSIGNED,
-            PrismaStopStatus.ACCEPTED,
-          ],
+    try {
+      await this.db.deliveryStop.update({
+        where: {
+          id: stopId,
+          status: {
+            in: [PrismaStopStatus.PENDING, PrismaStopStatus.ASSIGNED],
+          },
         },
-      },
-      data: {
-        status: PrismaStopStatus.CANCELLED,
-        cancelledAt: occurredAt,
-      },
-    });
+        data: {
+          status: PrismaStopStatus.CANCELLED,
+          cancelledAt: occurredAt,
+        },
+      });
 
-    if (result.count !== 1) return false;
+      return true;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return false;
+      }
 
-    await this.db.stopAssignment.updateMany({
-      where: {
-        stopId,
-      },
-      data: {
-        status: StopAssignmentStatus.CANCELLED,
-      },
-    });
-
-    return true;
+      throw error;
+    }
   }
 
   async forceUpdateStatus(
@@ -342,21 +329,33 @@ export class PrismaDeliveryStopRepository
   // --------------------------------------------------
 
   async updateDestination(record: UpdateDestinationRecord): Promise<boolean> {
-    const updated = await this.prisma.deliveryStop.updateMany({
-      where: {
-        id: record.stopId,
-      },
-      data: {
-        destinationAddress: record.newAddress,
-        destinationLatitude: record.newLatitude,
-        destinationLongitude: record.newLongitude,
-        distanceKm: record.distanceKm ?? undefined,
-        quotedCost: record.quotedCost ?? undefined,
-        paymentAmount: record.paymentAmount ?? undefined,
-        notes: record.notes ?? undefined,
-      },
-    });
-    return updated.count === 1;
+    try {
+      await this.prisma.deliveryStop.update({
+        where: {
+          id: record.stopId,
+        },
+        data: {
+          destinationAddress: record.newAddress,
+          destinationLatitude: record.newLatitude,
+          destinationLongitude: record.newLongitude,
+          distanceKm: record.distanceKm ?? undefined,
+          quotedCost: record.quotedCost ?? undefined,
+          paymentAmount: record.paymentAmount ?? undefined,
+          notes: record.notes ?? undefined,
+        },
+      });
+
+      return true;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return false;
+      }
+
+      throw error;
+    }
   }
 
   // --------------------------------------------------
@@ -370,23 +369,34 @@ export class PrismaDeliveryStopRepository
     actorId: string | null,
     confirmedAt: Date,
   ): Promise<boolean> {
-    const result = await this.prisma.deliveryStop.updateMany({
-      where: {
-        id: stopId,
-        deliveryCompanyId,
-        destinationStatus: PrismaDestinationStatus.PENDING,
-        destinationAddress: {
-          not: null,
+    try {
+      await this.prisma.deliveryStop.update({
+        where: {
+          id: stopId,
+          deliveryCompanyId,
+          destinationStatus: PrismaDestinationStatus.PENDING,
+          destinationAddress: {
+            not: null,
+          },
         },
-      },
-      data: {
-        destinationStatus: PrismaDestinationStatus.CONFIRMED,
-        destinationConfirmedAt: confirmedAt,
-        destinationConfirmedByType: actorType as PrismaActorType,
-        destinationConfirmedById: actorId,
-      },
-    });
+        data: {
+          destinationStatus: PrismaDestinationStatus.CONFIRMED,
+          destinationConfirmedAt: confirmedAt,
+          destinationConfirmedByType: actorType as PrismaActorType,
+          destinationConfirmedById: actorId,
+        },
+      });
 
-    return result.count === 1;
+      return true;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return false;
+      }
+
+      throw error;
+    }
   }
 }

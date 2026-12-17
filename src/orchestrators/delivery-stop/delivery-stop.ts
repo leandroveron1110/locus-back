@@ -171,24 +171,6 @@ export class DeliveryStopWorkflow {
     }
   }
 
-  async accept(input: AcceptDeliveryStopInput) {
-    const result = await this.transaction.execute(async (repositories) => {
-      const service = new UpdateDeliveryStopStatusService(
-        repositories.stopRepository,
-      );
-
-      return service.accept(input);
-    });
-
-    if (!result.success) {
-      return result;
-    }
-
-    await this.publishStatusUpdate(result.data.signal);
-
-    return result;
-  }
-
   async pickup(input: PickupDeliveryStopInput) {
     const result = await this.transaction.execute(async (repositories) => {
       const service = new UpdateDeliveryStopStatusService(

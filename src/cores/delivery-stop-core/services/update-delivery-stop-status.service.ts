@@ -16,59 +16,6 @@ import { ErrorCodes } from '../domain/enums/error.enum';
 export class UpdateDeliveryStopStatusService {
   constructor(private readonly repository: DeliveryStopRepositoryPort) {}
 
-  async accept(
-    input: AcceptDeliveryStopInput,
-  ): Promise<DeliveryStopResult<DeliveryStopStatusUpdatedSignal>> {
-    const current = await this.repository.findStatusById(
-      input.stopId,
-      input.deliveryCompanyId,
-    );
-
-    if (!current) {
-      return {
-        success: false,
-        reason: ErrorCodes.STOP_NOT_FOUND,
-      };
-    }
-
-    const transitionResult = StopStatusRule.validateTransition(
-      current.status,
-      DeliveryStopStatus.ACCEPTED,
-    );
-
-    if (!transitionResult.success) {
-      return {
-        success: false,
-        reason: transitionResult.reason,
-      };
-    }
-
-    const updated = await this.repository.accept(
-      input.stopId,
-      input.deliveryCompanyId,
-    );
-
-    if (!updated) {
-      return {
-        success: false,
-        reason: ErrorCodes.STOP_CONCURRENT_MODIFICATION,
-      };
-    }
-
-    return {
-      success: true,
-      data: {
-        signal: new DeliveryStopStatusUpdatedSignal(
-          input.stopId,
-          current.logisticsOriginId,
-          current.commandId,
-          current.status,
-          DeliveryStopStatus.ACCEPTED,
-        ),
-      },
-    };
-  }
-
   async pickup(
     input: PickupDeliveryStopInput,
   ): Promise<DeliveryStopResult<DeliveryStopStatusUpdatedSignal>> {

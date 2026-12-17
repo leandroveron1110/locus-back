@@ -28,18 +28,12 @@ const ALLOWED_TRANSITIONS: Record<
 
   // Asignada: permite aceptar, volver a PENDING (liberar/rechazar), fallar o cancelar.
   [DeliveryStopStatus.ASSIGNED]: [
-    DeliveryStopStatus.ACCEPTED,
     DeliveryStopStatus.PENDING,
-    DeliveryStopStatus.FAILED,
-    DeliveryStopStatus.CANCELLED,
-  ],
-
-  // Aceptada: permite avanzar al retiro (PICKED_UP), fallar o cancelar.
-  [DeliveryStopStatus.ACCEPTED]: [
     DeliveryStopStatus.PICKED_UP,
     DeliveryStopStatus.FAILED,
     DeliveryStopStatus.CANCELLED,
   ],
+
 
   // En retiro/camino: permite marcar como entregada o fallida.
   [DeliveryStopStatus.PICKED_UP]: [

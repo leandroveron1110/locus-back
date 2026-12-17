@@ -109,18 +109,14 @@ export class AssignDeliveryStopService {
     // 9. Emitir el hecho consumado.
     const signal: DeliveryStopAssignedSignal = {
       type: "DELIVERY_STOP_ASSIGNED",
-      assignmentId: commit.assignmentId,
       stopId: input.stopId,
       courierId: input.courierId,
       deliveryCompanyId: input.deliveryCompanyId,
-      assignedByType: input.assignedByType,
-      assignedById: input.assignedById,
-      occurredAt: commit.assignedAt,
       logisticsOriginId: stop.logisticsOriginId,
       commandId: stop.commandId,
       courierNumber: courier.courierNumber,
       fullName: courier.fullName,
-      phone: courier.phone
+      phone: courier.phone,
     };
 
     return {

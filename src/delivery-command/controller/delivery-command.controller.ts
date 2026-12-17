@@ -26,17 +26,6 @@ export class DeliveryStopsController {
   // ACCEPT
   // --------------------------------------------------
 
-  @Patch(':id/base/accept/:stopId')
-  @Public()
-  baseAcceptDispatch(
-    @Param('id') id: string,
-    @Param('stopId') stopId: string,
-  ) {
-    return this.deliveryStop.accept({
-      deliveryCompanyId: id,
-      stopId,
-    });
-  }
 
   // --------------------------------------------------
   // PICKUP
@@ -90,14 +79,13 @@ export class DeliveryStopsController {
   // CANCEL
   // --------------------------------------------------
 
-  @Patch(':id/base/cancel/:stopId')
+  @Patch('cancel/:stopId')
   @Public()
   baseCancelDispatch(
-    @Param('id') id: string,
     @Param('stopId') stopId: string,
   ) {
     return this.deliveryStop.cancel({
-      deliveryCompanyId: id,
+      deliveryCompanyId: '',
       stopId,
     });
   }
