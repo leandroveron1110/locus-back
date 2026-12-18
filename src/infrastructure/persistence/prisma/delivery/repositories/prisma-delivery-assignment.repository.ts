@@ -148,52 +148,7 @@ export class PrismaDeliveryAssignmentRepository
     try {
       return await this.prisma.$transaction(
         async (tx) => {
-          // 1. Bloquear el registro del cadete.
-          // Serializa las asignaciones concurrentes del mismo cadete.
-          const couriers = await tx.$queryRaw<
-            {
-              id: string;
-              deliveryCompanyId: string;
-              status: CourierStatus;
-              isAvailable: boolean;
-            }[]
-          >`
-          SELECT
-            id,
-            "deliveryCompanyId",
-            status,
-            "isAvailable"
-          FROM "Courier"
-          WHERE id = ${input.courierId}
-          FOR UPDATE
-        `;
-
-          const courier = couriers[0];
-
-          if (!courier) {
-            return {
-              success: false,
-              reason: 'COURIER_CHANGED',
-            };
-          }
-
-          if (courier.deliveryCompanyId !== input.deliveryCompanyId) {
-            return {
-              success: false,
-              reason: 'COMPANY_MISMATCH',
-            };
-          }
-
-          if (courier.status !== CourierStatus.ACTIVE || !courier.isAvailable) {
-            return {
-              success: false,
-              reason: 'COURIER_CHANGED',
-            };
-          }
-
-          // 2. Reservar la Stop mediante actualización condicional.
-          // Aunque dos cadetes intenten tomarla, solamente uno podrá hacerlo.
-          const updated = await tx.deliveryStop.updateMany({
+          await tx.deliveryStop.update({
             where: {
               id: input.stopId,
               deliveryCompanyId: input.deliveryCompanyId,
@@ -204,33 +159,53 @@ export class PrismaDeliveryAssignmentRepository
               activeCourierId: input.courierId,
               status: DeliveryStopStatus.ASSIGNED,
             },
+            select: {
+              id: true,
+            },
           });
-
-          if (updated.count !== 1) {
-            return {
-              success: false,
-              reason: 'STOP_CHANGED',
-            };
-          }
-
-          // esto se pasara a un evento para que la consutla seamas rapida
-          // // 3. Registrar el historial dentro de la misma transacción.
-          // const assignment = await tx.stopAssignment.create({
-          //   data: {
-          //     stopId: input.stopId,
-          //     courierId: input.courierId,
-          //     status: 'ASSIGNED',
-          //     assignedByType: input.assignedByType,
-          //     assignedById: input.assignedById,
-          //   },
-          //   select: {
-          //     id: true,
-          //     assignedAt: true,
-          //   },
-          // });
-
           return {
-            success: true
+            success: true,
+          };
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+          maxWait: 5000,
+          timeout: 10000,
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        return {
+          success: false,
+          reason: 'STOP_CHANGED',
+        };
+      }
+
+      throw error;
+    }
+  }
+
+  async commitReassignment(
+    input: CommitDeliveryStopAssignmentInput,
+  ): Promise<CommitDeliveryStopAssignmentResult> {
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          await tx.deliveryStop.updateMany({
+            where: {
+              id: input.stopId,
+              deliveryCompanyId: input.deliveryCompanyId,
+            },
+            data: {
+              activeCourierId: input.courierId,
+              status: DeliveryStopStatus.ASSIGNED,
+            },
+          });
+          return {
+            success: true,
           };
         },
         {

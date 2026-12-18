@@ -77,6 +77,7 @@ export class AuthController {
   @Post('login/delivery')
   @Public()
   async loginDelivery(@Body() loginDto: Omit<LoginDto, 'role'>) {
+    console.log("control login delivery", loginDto)
     return this.authService.loginDelivery(loginDto);
   }
 

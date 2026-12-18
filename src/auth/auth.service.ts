@@ -188,8 +188,10 @@ export class AuthService implements IAuthService {
   async loginDelivery(
     loginDto: Omit<LoginDto, 'role'>,
   ): Promise<{ user: LoginResponseDto; accessToken: string }> {
+    console.log(loginDto)
     const user = await this.validateUser(loginDto.email, loginDto.password);
     if (!user) {
+      console.log("no user", user)
       throw new UnauthorizedException('Credenciales inválidas.');
     }
 

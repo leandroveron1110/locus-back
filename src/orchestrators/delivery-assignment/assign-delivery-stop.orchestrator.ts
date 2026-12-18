@@ -19,16 +19,60 @@ export class AssignDeliveryStopOrchestrator {
     private readonly logisticsOriginGateway: LogisticsOriginGateway,
   ) {}
 
-  async execute(input: AssignDeliveryStopDto) {
+  async assing(input: AssignDeliveryStopDto) {
     // El Core valida las reglas y ejecuta la asignación.
     // El Orchestrator no duplica esas validaciones.
-    const result = await this.assignDeliveryStopService.execute({
+    const result = await this.assignDeliveryStopService.assing({
       assignedById: '',
       assignedByType: 'COURIER',
       courierId: input.courierId,
       deliveryCompanyId: input.deliveryCompanyId,
       stopId: input.stopId,
     });
+
+    console.log("assing", result)
+
+    if (result.success) {
+      this.nodeGateway.emitToNode(
+        input.nodeId,
+        DELIVERY_EVENTS.DELIVERY_COMMAND_ASSIGNED,
+        {
+          stopId: result.data.signal.stopId,
+          courierId: result.data.signal.courierId,
+        },
+      );
+      if (result.data.signal.logisticsOriginId) {
+        this.logisticsOriginGateway.emitToLogisticsOrigin(
+          result.data.signal.logisticsOriginId,
+          LOGISTICS_ORIGIN_EVENTS.STOP_STATUS_UPDATED_ASSING,
+          {
+          stopId: result.data.signal.stopId,
+          commandId: result.data.signal.commandId,
+          courierNumber: result.data.signal.courierNumber,
+          fullName: result.data.signal.fullName,
+          courierId: result.data.signal.courierId,
+          phone: result.data.signal.phone
+
+        }
+        );
+      }
+      return { assingn: true };
+    }
+  }
+
+  async reassing(input: AssignDeliveryStopDto) {
+    // El Core valida las reglas y ejecuta la asignación.
+    // El Orchestrator no duplica esas validaciones.
+    const result = await this.assignDeliveryStopService.reassing({
+      assignedById: '',
+      assignedByType: 'COURIER',
+      courierId: input.courierId,
+      deliveryCompanyId: input.deliveryCompanyId,
+      stopId: input.stopId,
+    });
+
+        console.log("re-assing", result)
+
 
     if (result.success) {
       this.nodeGateway.emitToNode(

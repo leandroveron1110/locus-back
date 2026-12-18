@@ -16,6 +16,7 @@ const COURIER_SAFE_SELECT = {
   fullName: true,
   phone: true,
   vehicleType: true,
+  currentNodeId: true,
   status: true,
   isAvailable: true,
   createdAt: true,

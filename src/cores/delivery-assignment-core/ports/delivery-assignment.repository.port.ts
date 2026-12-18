@@ -53,4 +53,8 @@ export interface DeliveryAssignmentRepositoryPort {
   commitAssignment(
     input: CommitDeliveryStopAssignmentInput,
   ): Promise<CommitDeliveryStopAssignmentResult>;
+
+  commitReassignment(
+    input: CommitDeliveryStopAssignmentInput,
+  ): Promise<CommitDeliveryStopAssignmentResult> 
 }

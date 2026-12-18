@@ -14,7 +14,7 @@ export class StopAssignmentRule {
   static validate(
     stop: DeliveryStopAssignmentModel,
   ): StopAssignmentValidation {
-    if (stop.status !== "PENDING" && stop.status !== "ACCEPTED") {
+    if (stop.status !== "PENDING") {
       return {
         valid: false,
         reason: AssignmentErrorCode.STOP_NOT_PENDING,

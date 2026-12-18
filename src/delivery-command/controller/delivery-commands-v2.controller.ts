@@ -84,8 +84,15 @@ export class DeliveryCommandsV2Controller {
   @Post('assig')
   @Public()
   async assing(@Body() dto: AssignDeliveryStopDto) {
-    return await this.assignDeliveryStopOrchestrator.execute(dto);
+    return await this.assignDeliveryStopOrchestrator.assing(dto);
   }
+
+  @Post('reassig')
+  @Public()
+  async reassing(@Body() dto: AssignDeliveryStopDto) {
+    return await this.assignDeliveryStopOrchestrator.reassing(dto);
+  }
+
 
   @Post('accepted')
   @Public()
