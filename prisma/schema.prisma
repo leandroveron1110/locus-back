@@ -760,8 +760,8 @@ model DeliveryCompany {
   deliveryCommands DeliveryCommandV2[]
   deliveryStops    DeliveryStop[]
   couriers         Courier[]
-  @@index([id])
 
+  @@index([id])
 }
 
 model DeliveryZone {
@@ -1526,9 +1526,9 @@ model LogisticsOrigin {
   /// Acceso independiente a Hunay Go.
   account LogisticsOriginAccount?
 
-  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId],references: [id],onDelete: Restrict)
+  deliveryCompany DeliveryCompany @relation(fields: [deliveryCompanyId], references: [id], onDelete: Restrict)
 
-  logisticsNode LogisticsNode? @relation(fields: [logisticsNodeId],references: [id])
+  logisticsNode LogisticsNode? @relation(fields: [logisticsNodeId], references: [id])
 
   logisticsNodeId String?
 
@@ -1738,14 +1738,13 @@ model DeliveryCommandV2 {
 
   @@unique([id, deliveryCompanyId])
   @@index([logisticsNodeId])
-  @@index([businessId, businessStatus, createdAt])
+  @@index([orderId])
+  // Uso real principal del repo / tablero
+  @@index([logisticsOriginId, logisticsStatus, createdAt])
+  @@index([logisticsOriginId, updatedAt])
+  // Solo si consultás por comercio / estado global sin companyId
   @@index([businessId, createdAt])
   @@index([businessStatus, createdAt])
-  @@index([deliveryCompanyId, logisticsStatus, createdAt])
-  @@index([deliveryCompanyId, businessStatus, createdAt])
-  @@index([deliveryCompanyId, createdAt])
-  @@index([deliveryCompanyId, source, createdAt])
-  @@index([orderId])
 }
 
 // ============================================================
@@ -1882,8 +1881,11 @@ model DeliveryStop {
   @@index([deliveryCompanyId, activeCourierId, status])
   // Consultas de destinos pendientes de confirmar.
   @@index([deliveryCompanyId, destinationStatus])
-  // Consultas de destinos de una solicitud.
+  // Cierre / consultas desde command (areAllDeliveryStopsFinished, joins)
   @@index([commandId, status])
+
+  // Validación / transiciones por tenant + estado
+  @@index([id, deliveryCompanyId, status])
 }
 
 // ============================================================
@@ -2151,7 +2153,7 @@ model Courier {
   /// Historial de recorridos que tiene o tuvo asignados.
   routes CourierRoute[]
 
-    /// Nodo donde se encuentra actualmente.
+  /// Nodo donde se encuentra actualmente.
   /// Es null mientras está trasladándose o no tiene ubicación asignada.
   currentNodeId String?
 

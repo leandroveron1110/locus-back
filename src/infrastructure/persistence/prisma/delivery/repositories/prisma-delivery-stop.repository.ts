@@ -3,7 +3,6 @@ import {
   ActorType as PrismaActorType,
   DeliveryStopStatus as PrismaStopStatus,
   DestinationStatus as PrismaDestinationStatus,
-  StopAssignmentStatus,
 } from '@prisma/client';
 
 import {
@@ -83,22 +82,20 @@ export class PrismaDeliveryStopRepository
       },
     });
 
-    return created.map((d) => {
-      return {
-        commandId: d.commandId,
-        deliveryCompanyId: d.deliveryCompanyId,
-        destinationStatus: d.destinationStatus as DestinationStatus,
-        id: d.id,
-        notes: d.notes || undefined,
-        status: d.status as DeliveryStopStatus,
-        destinationAddress: d.destinationAddress || undefined,
-        destinationLatitude: d.destinationLatitude || undefined,
-        destinationLongitude: d.destinationLongitude || undefined,
-        distanceKm: d.distanceKm || undefined,
-        paymentAmount: d.paymentAmount || undefined,
-        quotedCost: d.quotedCost || undefined,
-      };
-    });
+    return created.map((d) => ({
+      commandId: d.commandId,
+      deliveryCompanyId: d.deliveryCompanyId,
+      destinationStatus: d.destinationStatus as DestinationStatus,
+      id: d.id,
+      notes: d.notes || undefined,
+      status: d.status as DeliveryStopStatus,
+      destinationAddress: d.destinationAddress || undefined,
+      destinationLatitude: d.destinationLatitude || undefined,
+      destinationLongitude: d.destinationLongitude || undefined,
+      distanceKm: d.distanceKm || undefined,
+      paymentAmount: d.paymentAmount || undefined,
+      quotedCost: d.quotedCost || undefined,
+    }));
   }
 
   // --------------------------------------------------
@@ -109,9 +106,10 @@ export class PrismaDeliveryStopRepository
     stopId: string,
     deliveryCompanyId: string,
   ): Promise<DeliveryStopStatusRecord | null> {
-    const stop = await this.prisma.deliveryStop.findUnique({
+    const stop = await this.db.deliveryStop.findFirst({
       where: {
         id: stopId,
+        deliveryCompanyId,
       },
       select: {
         id: true,
@@ -142,7 +140,7 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     occurredAt: Date,
   ): Promise<boolean> {
-    const result = await this.prisma.deliveryStop.updateMany({
+    const result = await this.db.deliveryStop.updateMany({
       where: {
         id: stopId,
         deliveryCompanyId,
@@ -162,28 +160,19 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     occurredAt: Date,
   ): Promise<boolean> {
-    try {
-      const result = await this.prisma.deliveryStop.update({
-        where: {
-          id: stopId,
-          status: PrismaStopStatus.PICKED_UP,
-        },
-        data: {
-          status: PrismaStopStatus.DELIVERED,
-          deliveredAt: occurredAt,
-        },
-      });
-      return true;
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      ) {
-        return false;
-      }
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: PrismaStopStatus.PICKED_UP,
+      },
+      data: {
+        status: PrismaStopStatus.DELIVERED,
+        deliveredAt: occurredAt,
+      },
+    });
 
-      throw error;
-    }
+    return result.count === 1;
   }
 
   async fail(
@@ -191,35 +180,25 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     failureReason: string,
   ): Promise<boolean> {
-    try {
-      await this.prisma.deliveryStop.update({
-        where: {
-          id: stopId,
-          deliveryCompanyId,
-          status: {
-            in: [
-              PrismaStopStatus.PENDING,
-              PrismaStopStatus.ASSIGNED,
-              PrismaStopStatus.PICKED_UP,
-            ],
-          },
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: {
+          in: [
+            PrismaStopStatus.PENDING,
+            PrismaStopStatus.ASSIGNED,
+            PrismaStopStatus.PICKED_UP,
+          ],
         },
-        data: {
-          status: PrismaStopStatus.FAILED,
-          failureReason,
-        },
-      });
-      return true;
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      ) {
-        return false;
-      }
+      },
+      data: {
+        status: PrismaStopStatus.FAILED,
+        failureReason,
+      },
+    });
 
-      throw error;
-    }
+    return result.count === 1;
   }
 
   async cancel(
@@ -227,31 +206,21 @@ export class PrismaDeliveryStopRepository
     deliveryCompanyId: string,
     occurredAt: Date,
   ): Promise<boolean> {
-    try {
-      await this.db.deliveryStop.update({
-        where: {
-          id: stopId,
-          status: {
-            in: [PrismaStopStatus.PENDING, PrismaStopStatus.ASSIGNED],
-          },
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        status: {
+          in: [PrismaStopStatus.PENDING, PrismaStopStatus.ASSIGNED],
         },
-        data: {
-          status: PrismaStopStatus.CANCELLED,
-          cancelledAt: occurredAt,
-        },
-      });
+      },
+      data: {
+        status: PrismaStopStatus.CANCELLED,
+        cancelledAt: occurredAt,
+      },
+    });
 
-      return true;
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      ) {
-        return false;
-      }
-
-      throw error;
-    }
+    return result.count === 1;
   }
 
   async forceUpdateStatus(
@@ -297,7 +266,7 @@ export class PrismaDeliveryStopRepository
     stopId: string,
     deliveryCompanyId: string,
   ): Promise<DeliveryStopDestinationRecord | null> {
-    const stop = await this.prisma.deliveryStop.findUnique({
+    const stop = await this.db.deliveryStop.findFirst({
       where: {
         id: stopId,
         deliveryCompanyId,
@@ -330,7 +299,7 @@ export class PrismaDeliveryStopRepository
 
   async updateDestination(record: UpdateDestinationRecord): Promise<boolean> {
     try {
-      await this.prisma.deliveryStop.update({
+      await this.db.deliveryStop.update({
         where: {
           id: record.stopId,
         },
@@ -369,34 +338,23 @@ export class PrismaDeliveryStopRepository
     actorId: string | null,
     confirmedAt: Date,
   ): Promise<boolean> {
-    try {
-      await this.prisma.deliveryStop.update({
-        where: {
-          id: stopId,
-          deliveryCompanyId,
-          destinationStatus: PrismaDestinationStatus.PENDING,
-          destinationAddress: {
-            not: null,
-          },
+    const result = await this.db.deliveryStop.updateMany({
+      where: {
+        id: stopId,
+        deliveryCompanyId,
+        destinationStatus: PrismaDestinationStatus.PENDING,
+        destinationAddress: {
+          not: null,
         },
-        data: {
-          destinationStatus: PrismaDestinationStatus.CONFIRMED,
-          destinationConfirmedAt: confirmedAt,
-          destinationConfirmedByType: actorType as PrismaActorType,
-          destinationConfirmedById: actorId,
-        },
-      });
+      },
+      data: {
+        destinationStatus: PrismaDestinationStatus.CONFIRMED,
+        destinationConfirmedAt: confirmedAt,
+        destinationConfirmedByType: actorType as PrismaActorType,
+        destinationConfirmedById: actorId,
+      },
+    });
 
-      return true;
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2025'
-      ) {
-        return false;
-      }
-
-      throw error;
-    }
+    return result.count === 1;
   }
 }

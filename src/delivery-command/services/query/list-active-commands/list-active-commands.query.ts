@@ -115,28 +115,41 @@ export class ListActiveCommandsQuery {
     return mapCommandToListItems(command);
   }
 
-  async getCommandListByBusinessId(
-    businessId: string,
+async getCommandListByBusinessId(
+    logisticsOriginId: string,
   ): Promise<DeliveryCommandListResult[]> {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+
     const commands = await this.prisma.deliveryCommandV2.findMany({
       where: {
-        logisticsOriginId: businessId,
-
-        logisticsStatus: {
-          notIn: ['COMPLETED', 'CANCELLED'],
-        },
-
-        stops: {
-          some: {
-            status: {
-              notIn: ['DELIVERED', 'FAILED', 'CANCELLED'],
+        logisticsOriginId,
+        OR: [
+          // 1. Tiene al menos un stop activo (no entregado, no fallido, no cancelado)
+          {
+            stops: {
+              some: {
+                status: {
+                  notIn: ['DELIVERED', 'FAILED', 'CANCELLED'],
+                },
+              },
             },
           },
-        },
+          // 2. Todos sus stops están cerrados, pero se actualizó en las últimas 2 horas
+          {
+            stops: {
+              none: {
+                status: {
+                  notIn: ['DELIVERED', 'FAILED', 'CANCELLED'],
+                },
+              },
+            },
+            updatedAt: {
+              gte: twoHoursAgo,
+            },
+          },
+        ],
       },
-
       select: COMMAND_LIST_ITEM_SELECT,
-
       orderBy: {
         createdAt: 'desc',
       },

@@ -31,42 +31,11 @@ type LogisticsNodeWithPolygon = {
 
 const BORDER_EPS_DEG = 1e-9;
 
-// @Injectable()
-// export class PrismaDeliveryCommandRepository
-//   implements DeliveryCommandRepositoryPort
-// {
-//   private get db() {
-//     return this.tx ?? this.prisma;
-//   }
-
-//   constructor(
-//     private readonly prisma: PrismaService,
-//     private readonly tx?: Prisma.TransactionClient,
-//   ) {}
-
-//   // ... resto de métodos sin cambios
-// }
-
-// type GeoPosition = [number, number]; // [lng, lat]
-// type GeoRing = GeoPosition[];
-
-// type GeoJsonPolygonLike = {
-//   type: 'Polygon';
-//   coordinates: GeoRing[];
-// };
-
-// type LogisticsNodeWithPolygon = {
-//   id: string;
-//   polygon: unknown;
-// };
-
-// const BORDER_EPS_DEG = 1e-9;
-
 @Injectable()
 export class PrismaDeliveryCommandRepository
   implements DeliveryCommandRepositoryPort
 {
-  private get db() {
+  private get db(): Prisma.TransactionClient | PrismaService {
     return this.tx ?? this.prisma;
   }
 
@@ -141,8 +110,8 @@ export class PrismaDeliveryCommandRepository
       const p2 = ring[i];
       if (!p1 || !p2) continue;
 
-      const [x1, y1] = p1; // lng, lat
-      const [x2, y2] = p2; // lng, lat
+      const [x1, y1] = p1;
+      const [x2, y2] = p2;
 
       if (this.isPointOnSegment(longitude, latitude, x1, y1, x2, y2)) {
         return true;
@@ -217,7 +186,7 @@ export class PrismaDeliveryCommandRepository
   }
 
   async existsActiveCompany(deliveryCompanyId: string): Promise<boolean> {
-    const company = await this.prisma.deliveryCompany.findUnique({
+    const company = await this.db.deliveryCompany.findUnique({
       where: {
         id: deliveryCompanyId,
       },
@@ -232,14 +201,16 @@ export class PrismaDeliveryCommandRepository
   async create(
     record: CreateDeliveryCommandRecord,
   ): Promise<CreatedDeliveryCommand> {
+    let logisticsOriginId = record.logisticsOriginId;
+    let nodeId = record.nodeId;
 
     if (record.businessId) {
       const logistics = await this.db.logisticsOrigin.findUnique({
         where: {
           businessId_deliveryCompanyId: {
             businessId: record.businessId,
-            deliveryCompanyId: record.deliveryCompanyId
-          }
+            deliveryCompanyId: record.deliveryCompanyId,
+          },
         },
         select: {
           id: true,
@@ -248,10 +219,10 @@ export class PrismaDeliveryCommandRepository
       });
 
       if (logistics) {
-        record.logisticsOriginId = logistics.id;
+        logisticsOriginId = logistics.id;
 
         if (logistics.logisticsNodeId) {
-          record.nodeId = logistics.logisticsNodeId;
+          nodeId = logistics.logisticsNodeId;
         } else {
           const resolvedNodeId = await this.resolveLogisticsNodeId(
             record.originLatitude,
@@ -268,7 +239,7 @@ export class PrismaDeliveryCommandRepository
             },
           });
 
-          record.nodeId = resolvedNodeId;
+          nodeId = resolvedNodeId;
         }
       } else {
         const resolvedNodeId = await this.resolveLogisticsNodeId(
@@ -293,11 +264,11 @@ export class PrismaDeliveryCommandRepository
           },
         });
 
-        record.logisticsOriginId = createdOrigin.id;
-        record.nodeId = createdOrigin.logisticsNodeId;
+        logisticsOriginId = createdOrigin.id;
+        nodeId = createdOrigin.logisticsNodeId;
       }
-    } else if (!record.nodeId) {
-      record.nodeId = await this.resolveLogisticsNodeId(
+    } else if (!nodeId) {
+      nodeId = await this.resolveLogisticsNodeId(
         record.originLatitude,
         record.originLongitude,
       );
@@ -308,7 +279,7 @@ export class PrismaDeliveryCommandRepository
         source: record.source as PrismaCommandSource,
         deliveryCompanyId: record.deliveryCompanyId,
         businessId: record.businessId,
-        logisticsOriginId: record.logisticsOriginId,
+        logisticsOriginId,
         orderId: record.orderId,
         businessStatus: record.businessStatus as PrismaBusinessStatus | null,
         logisticsStatus: record.logisticsStatus as PrismaLogisticsStatus,
@@ -316,7 +287,7 @@ export class PrismaDeliveryCommandRepository
         originAddress: record.originAddress,
         originLatitude: record.originLatitude,
         originLongitude: record.originLongitude,
-        logisticsNodeId: record.nodeId,
+        logisticsNodeId: nodeId,
         notes: record.notes,
         externalId: record.externalId,
       },
@@ -328,10 +299,9 @@ export class PrismaDeliveryCommandRepository
       },
     });
 
-
     return {
       commandId: command.id,
-      logisticsOriginId: record.logisticsOriginId,
+      logisticsOriginId,
       source: command.source as CommandSource,
       deliveryCompanyId: command.deliveryCompanyId,
       logisticsStatus: command.logisticsStatus as LogisticsCommandStatus,
@@ -339,7 +309,7 @@ export class PrismaDeliveryCommandRepository
   }
 
   async updateLogisticsStatusAccept(commandId: string): Promise<void> {
-    await this.db.deliveryCommandV2.update({
+    const result = await this.db.deliveryCommandV2.updateMany({
       where: {
         id: commandId,
         logisticsStatus: 'PENDING',
@@ -348,10 +318,11 @@ export class PrismaDeliveryCommandRepository
         logisticsStatus: 'ACCEPTED',
       },
     });
+
   }
 
   async findStatusesById(commandId: string): Promise<CommandStatuses | null> {
-    const command = await this.prisma.deliveryCommandV2.findUnique({
+    const command = await this.db.deliveryCommandV2.findUnique({
       where: { id: commandId },
       select: {
         id: true,
@@ -367,12 +338,12 @@ export class PrismaDeliveryCommandRepository
       commandId: command.id,
       businessStatus: command.businessStatus as BusinessCommandStatus | null,
       logisticsStatus: command.logisticsStatus as LogisticsCommandStatus,
-      logisticsOriginId: command.logisticsOriginId
+      logisticsOriginId: command.logisticsOriginId,
     };
   }
 
   async areAllDeliveryStopsFinished(commandId: string): Promise<boolean> {
-    const deliveryStops = await this.prisma.deliveryStop.findMany({
+    const deliveryStops = await this.db.deliveryStop.findMany({
       where: {
         commandId,
       },
@@ -384,7 +355,10 @@ export class PrismaDeliveryCommandRepository
     return (
       deliveryStops.length > 0 &&
       deliveryStops.every(
-        (stop) => stop.status === 'DELIVERED' || stop.status === 'CANCELLED',
+        (stop) =>
+          stop.status === 'DELIVERED' ||
+          stop.status === 'CANCELLED' ||
+          stop.status === 'FAILED',
       )
     );
   }
