@@ -3,7 +3,7 @@ import { ActorType } from "src/cores/delivery-stop-core/public";
 
 export interface UpdateDeliveryStopDestinationDto {
   readonly stopId: string;
-  readonly deliveryCompanyId: string;
+  deliveryCompanyId: string;
 
   readonly address: string;
   readonly latitude?: number | null;

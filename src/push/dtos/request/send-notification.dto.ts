@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsString, IsOptional, IsEnum } from 'class-validator';
-import { TargetEntityType } from 'src/notification/dto/request/create-notification.dto';
+import { TargetEntityType } from './create-subscription.dto';
 
 export class SendNotificationDto {
   @IsString()

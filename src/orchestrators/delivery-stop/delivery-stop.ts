@@ -234,6 +234,8 @@ export class DeliveryStopWorkflow {
         repositories.stopRepository,
       );
 
+
+
       return service.cancel(input);
     });
 

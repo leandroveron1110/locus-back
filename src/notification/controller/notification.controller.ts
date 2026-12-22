@@ -1,165 +1,193 @@
 // src/notifications/notification.controller.ts
 
 import {
- Controller,
- Get,
- Post,
- Patch,
- Body,
- Param,
- Query,
- HttpCode,
- HttpStatus,
- BadRequestException,
- NotFoundException,
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  Query,
+  HttpCode,
+  HttpStatus,
+  BadRequestException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
-import { Notification } from '@prisma/client';
-import { CreateNotificationDto, TargetEntityType } from '../dto/request/create-notification.dto'; // 💡 IMPORTACIÓN ACTUALIZADA
+import { Notification, NotificationEntityType } from '@prisma/client';
+import { CreateNotificationDto } from '../dto/request/create-notification.dto';
 import { Public } from 'src/auth/decorators/public.decorator';
 import { NotificationCommandService } from '../service/notification.command.service';
 import { NotificationQueryService } from '../service/notification.query.service';
 
+const VALID_ENTITY_TYPES = new Set<string>(
+  Object.values(NotificationEntityType),
+);
+
+function parseEntityType(raw?: string): NotificationEntityType {
+  const normalized = raw?.trim().toUpperCase();
+  if (!normalized || !VALID_ENTITY_TYPES.has(normalized)) {
+    throw new BadRequestException(
+      `entityType inválido. Valores permitidos: ${Array.from(VALID_ENTITY_TYPES).join(', ')}.`,
+    );
+  }
+  return normalized as NotificationEntityType;
+}
+
+function parsePositiveInt(
+  raw: string | undefined,
+  fallback: number,
+  max?: number,
+): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed) || parsed < 0) return fallback;
+  return max !== undefined ? Math.min(parsed, max) : parsed;
+}
+
 @Controller('notifications')
 export class NotificationController {
- constructor(
-  private readonly commandService: NotificationCommandService, 
-  private readonly queryService: NotificationQueryService,
- ) {}
+  constructor(
+    private readonly commandService: NotificationCommandService,
+    private readonly queryService: NotificationQueryService,
+  ) {}
 
   // ===============================================
   // 1. ENDPOINTS DE LECTURA (Queries)
   // ===============================================
 
- @Get()
- @HttpCode(HttpStatus.OK)
- @Public()
- async findByEntityRecipient( // Nombre actualizado para reflejar la polimorfía
-  @Query('id') targetEntityId: string, // 💡 Nuevo parámetro
-  @Query('entityType') targetEntityType: TargetEntityType, // 💡 Nuevo parámetro
-  @Query('take') take?: string,
-  @Query('skip') skip?: string,
-  @Query('isRead') isRead?: string,
- ): Promise<Notification[]> {
-    if (!targetEntityId || !targetEntityType) {
-        throw new BadRequestException('entityId y entityType son requeridos.');
+  @Get()
+  @HttpCode(HttpStatus.OK)
+  @Public()
+  async findByEntityRecipient(
+    @Query('entityId') targetEntityId?: string,
+    @Query('entityType') entityType?: string,
+    @Query('take') take?: string,
+    @Query('skip') skip?: string,
+    @Query('isRead') isRead?: string,
+  ): Promise<Notification[]> {
+    if (!targetEntityId) {
+      throw new BadRequestException('entityId es requerido.');
     }
-    
-  const parsedTake = take ? parseInt(take, 10) : undefined;
-  const parsedSkip = skip ? parseInt(skip, 10) : undefined;
+    const parsedEntityType = parseEntityType(entityType);
 
-  let parsedIsRead: boolean | undefined = undefined;
-  if (isRead !== undefined) {
-   parsedIsRead = isRead === 'true';
-  }
+    const parsedTake = parsePositiveInt(take, 20, 100);
+    const parsedSkip = parsePositiveInt(skip, 0);
 
-  return this.queryService.findByEntityRecipient(
-   targetEntityId, // 💡 Uso del nuevo parámetro
-      targetEntityType, // 💡 Uso del nuevo parámetro
-   parsedIsRead,
-   parsedTake,
-   parsedSkip,
-  );
- }
+    let parsedIsRead: boolean | undefined;
+    if (isRead !== undefined) {
+      if (isRead !== 'true' && isRead !== 'false') {
+        throw new BadRequestException('isRead debe ser "true" o "false".');
+      }
+      parsedIsRead = isRead === 'true';
+    }
 
-
- @Get('sync/unread')
- @HttpCode(HttpStatus.OK)
- @Public()
- async getNewUnreadSince(
-  @Query('id') targetEntityId: string, // 💡 Nuevo parámetro
-  @Query('entityType') targetEntityType: TargetEntityType, // 💡 Nuevo parámetro
-  @Query('syncTime') syncTime?: string,
-  @Query('take') take?: string,
- ): Promise<Notification[]> {
-  if(!targetEntityId || !targetEntityType){
-   throw new NotFoundException(
-     'Los parámetros entityId y entityType deben ser enviados.',
+    return this.queryService.findByEntityRecipient(
+      targetEntityId,
+      parsedEntityType,
+      parsedIsRead,
+      parsedTake,
+      parsedSkip,
     );
   }
-    const parsedTake = take ? parseInt(take, 10) : undefined;
 
-  if (!syncTime) {
-   return this.queryService.findUnread(targetEntityId, targetEntityType, parsedTake); // 💡 Parámetros actualizados
-  }
+  @Get('sync/unread')
+  @HttpCode(HttpStatus.OK)
+  @Public()
+  async getNewUnreadSince(
+    @Query('entityId') targetEntityId?: string,
+    @Query('entityType') entityType?: string,
+    @Query('syncTime') syncTime?: string,
+    @Query('take') take?: string,
+  ): Promise<Notification[]> {
+    if (!targetEntityId) {
+      throw new BadRequestException('entityId es requerido.');
+    }
+    const parsedEntityType = parseEntityType(entityType);
+    const parsedTake = parsePositiveInt(take, 20, 100);
 
-  try {
-   const syncDate = new Date(syncTime);
-   if (isNaN(syncDate.getTime())) {
-    throw new BadRequestException(
-     'El parámetro syncTime debe ser una fecha/hora válida (ISO 8601).',
+    if (!syncTime) {
+      return this.queryService.findUnread(
+        targetEntityId,
+        parsedEntityType,
+        parsedTake,
+      );
+    }
+
+    const syncDate = new Date(syncTime);
+    if (Number.isNaN(syncDate.getTime())) {
+      throw new BadRequestException(
+        'El parámetro syncTime debe ser una fecha/hora válida (ISO 8601).',
+      );
+    }
+
+    return this.queryService.findUnreadSinceTime(
+      targetEntityId,
+      parsedEntityType,
+      syncDate,
+      parsedTake,
     );
-   }
-
-   return this.queryService.findUnreadSinceTime(
-    targetEntityId, // 💡 Parámetros actualizados
-        targetEntityType, // 💡 Parámetros actualizados
-    syncDate,
-    parsedTake,
-   );
-  } catch (error) {
-   if (error instanceof BadRequestException) {
-    throw error;
-   }
-   throw new BadRequestException(
-    'Error al procesar la solicitud de sincronización.',
-   );
   }
- }
 
- /**
- * GET /notifications/count
- * Obtiene el número total de notificaciones NO LEÍDAS.
- */
- @Get('count')
- @HttpCode(HttpStatus.OK)
- @Public()
- async getUnreadCount(
-  @Query('entityId') targetEntityId: string, // 💡 Nuevo parámetro
-  @Query('entityType') targetEntityType: TargetEntityType, // 💡 Nuevo parámetro
- ): Promise<{ count: number }> {
-  const count = await this.queryService.getUnreadCount(targetEntityId, targetEntityType); // 💡 Parámetros actualizados
-  return { count };
- }
+  @Get('count')
+  @HttpCode(HttpStatus.OK)
+  @Public()
+  async getUnreadCount(
+    @Query('entityId') targetEntityId?: string,
+    @Query('entityType') entityType?: string,
+  ): Promise<{ count: number }> {
+    if (!targetEntityId) {
+      throw new BadRequestException('entityId es requerido.');
+    }
+    const parsedEntityType = parseEntityType(entityType);
+    const count = await this.queryService.getUnreadCount(
+      targetEntityId,
+      parsedEntityType,
+    );
+    return { count };
+  }
 
   // ===============================================
-  // 3. ENDPOINTS DE ACTUALIZACIÓN (Comandos)
+  // 2. ENDPOINTS DE ACTUALIZACIÓN (Comandos)
   // ===============================================
 
- /**
- * PATCH /notifications/mark-all-read
- * Marca todas las notificaciones NO LEÍDAS de un destinatario como leídas.
- */
- @Patch('mark-all-read')
- @HttpCode(HttpStatus.NO_CONTENT)
- @Public()
- async markAllAsRead(
-    @Query('entityId') targetEntityId: string, // 💡 Nuevo parámetro
-    @Query('entityType') targetEntityType: TargetEntityType, // 💡 Nuevo parámetro
+  @Patch('mark-all-read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Public()
+  async markAllAsRead(
+    @Query('entityId') targetEntityId?: string,
+    @Query('entityType') entityType?: string,
   ): Promise<void> {
-  await this.commandService.markAllAsRead(targetEntityId, targetEntityType); // 💡 Parámetros actualizados
- }
+    if (!targetEntityId) {
+      throw new BadRequestException('entityId es requerido.');
+    }
+    const parsedEntityType = parseEntityType(entityType);
+    await this.commandService.markAllAsRead(
+      targetEntityId,
+      parsedEntityType,
+    );
+  }
 
- /**
- * PATCH /notifications/:id/read
- * Marca una notificación específica como leída. (NO CAMBIA)
- */
- @Patch(':id/read')
- @HttpCode(HttpStatus.NO_CONTENT)
- @Public()
- async markOneAsRead(@Param('id') id: string): Promise<void> {
-  await this.commandService.markAsRead(id);
- }
+  @Patch(':id/read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Public()
+  async markOneAsRead(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+  ): Promise<void> {
+    await this.commandService.markAsRead(id);
+  }
 
   // ===============================================
-  // 4. ENDPOINT DE CREACIÓN
+  // 3. ENDPOINT DE CREACIÓN
   // ===============================================
 
- @Post()
- @HttpCode(HttpStatus.CREATED)
- @Public()
- async createNotification(
-  @Body() createNotificationDto: CreateNotificationDto,
- ): Promise<Notification> {
-  return this.commandService.create(createNotificationDto);
- }
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @Public()
+  async createNotification(
+    @Body() createNotificationDto: CreateNotificationDto,
+  ): Promise<Notification> {
+    return this.commandService.create(createNotificationDto, {
+      dedupeWindowMinutes: createNotificationDto.dedupeKey ? 2 : undefined,
+    });
+  }
 }

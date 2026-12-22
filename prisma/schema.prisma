@@ -705,21 +705,57 @@ model OrderOption {
   orderOptionGroup   OrderOptionGroup @relation(fields: [orderOptionGroupId], references: [id])
 }
 
+enum NotificationCategory {
+  ORDER
+  LOGISTICS
+  PRODUCT
+  PROMOTION
+  SYSTEM
+}
+
+enum NotificationPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum NotificationEntityType {
+  USER
+  BUSINESS
+  LOGISTICS_ORIGIN
+  DELIVERY_BASE
+  COURIER
+}
+
 model Notification {
-  id               String                @id @default(uuid())
+  id               String                 @id @default(uuid())
   category         NotificationCategory
   type             String
   title            String
   message          String
-  timestamp        DateTime              @default(now())
-  isRead           Boolean               @default(false)
+  timestamp        DateTime               @default(now())
+  isRead           Boolean                @default(false)
+  readAt           DateTime?
   link             String?
-  priority         NotificationPriority? @default(MEDIUM)
+  priority         NotificationPriority   @default(MEDIUM)
+
+  // A quién le llega
   targetEntityId   String
-  targetEntityType String                @default("USER")
+  targetEntityType NotificationEntityType @default(USER)
+
+  // Quién la disparó (opcional)
+  sourceEntityId   String?
+  sourceEntityType NotificationEntityType?
+
+  // Payload libre del dominio (stopId, commandId, courierNumber, elapsedMinutes...)
+  metadata         Json?
+
+  // Clave opcional para evitar alertas duplicadas (ej. demora en mismo stop)
+  dedupeKey        String?
 
   @@index([targetEntityId, targetEntityType, isRead, timestamp(sort: Desc)])
   @@index([targetEntityId, targetEntityType, isRead])
+  @@index([dedupeKey, timestamp(sort: Desc)])
 }
 
 model PushSubscription {
@@ -1152,19 +1188,6 @@ enum StateType {
   PAYMENT
   DELIVERY
   SYNC
-}
-
-enum NotificationCategory {
-  ORDER
-  PRODUCT
-  PROMOTION
-  SYSTEM
-}
-
-enum NotificationPriority {
-  LOW
-  MEDIUM
-  HIGH
 }
 
 enum OrderOrigin {

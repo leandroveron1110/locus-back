@@ -186,6 +186,8 @@ export class UpdateDeliveryStopStatusService {
       input.deliveryCompanyId,
     );
 
+    console.log(`[core] -> cancel, current`, current)
+
     if (!current) {
       return {
         success: false,

@@ -48,7 +48,12 @@ export class DeliveryStopsController {
   updateDeliveryStopDestination(
     @Body() payload: UpdateDeliveryStopDestinationDto,
   ) {
-    return this.deliveryStop.updateDeliveryStopDestination(payload);
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+
+      if(deliveryCompanyId) {
+        payload.deliveryCompanyId = deliveryCompanyId;
+        return this.deliveryStop.updateDeliveryStopDestination(payload);
+      }
   }
 
   // --------------------------------------------------
@@ -60,7 +65,12 @@ export class DeliveryStopsController {
   baseSetCompleted(
     @Body() dto: DeliverDeliveryStopInput,
   ) {
-    return this.deliveryStop.completed(dto);
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+
+      if(deliveryCompanyId) {
+        dto.deliveryCompanyId = deliveryCompanyId
+        return this.deliveryStop.completed(dto);
+      }
   }
 
   // --------------------------------------------------
@@ -72,7 +82,13 @@ export class DeliveryStopsController {
   baseSetFailed(
     @Body() dto: FailDeliveryStopInput,
   ) {
-    return this.deliveryStop.fail(dto);
+          const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+
+      if(deliveryCompanyId) {
+        dto.deliveryCompanyId =  deliveryCompanyId;
+        return this.deliveryStop.fail(dto);
+
+      }
   }
 
   // --------------------------------------------------
@@ -84,9 +100,13 @@ export class DeliveryStopsController {
   baseCancelDispatch(
     @Param('stopId') stopId: string,
   ) {
-    return this.deliveryStop.cancel({
-      deliveryCompanyId: '',
-      stopId,
-    });
-  }
+      const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+
+      if(deliveryCompanyId) {
+        return this.deliveryStop.cancel({
+          deliveryCompanyId: deliveryCompanyId,
+          stopId,
+        });
+      }
+    }
 }

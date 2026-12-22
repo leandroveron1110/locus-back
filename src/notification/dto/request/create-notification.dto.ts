@@ -1,47 +1,71 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsEnum,
-  IsOptional,
-  IsUUID,
-} from 'class-validator';
-import { NotificationCategory, NotificationPriority } from '@prisma/client';
+// src/notifications/dto/request/create-notification.dto.ts
 
-// 💡 Definición del Enum para los tipos de entidad
-export enum TargetEntityType {
-  USER = 'USER',
-  BUSINESS = 'BUSINESS',
-  // Agregar otros tipos aquí si es necesario (ADMIN, GROUP, etc.)
-}
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+import {
+  NotificationCategory,
+  NotificationEntityType,
+  NotificationPriority,
+} from '@prisma/client';
 
 export class CreateNotificationDto {
   @IsEnum(NotificationCategory)
-  category: NotificationCategory;
+  category!: NotificationCategory;
 
   @IsString()
   @IsNotEmpty()
-  type: string;
+  @MaxLength(80)
+  type!: string;
 
   @IsString()
   @IsNotEmpty()
-  title: string;
+  @MaxLength(140)
+  title!: string;
 
   @IsString()
   @IsNotEmpty()
-  message: string;
+  @MaxLength(500)
+  message!: string;
 
-  // 💡 Campo para el ID de la entidad objetivo (USER o BUSINESS)
+  // Destino (ej. DELIVERY_BASE, BUSINESS, LOGISTICS_ORIGIN, COURIER, USER)
   @IsUUID('4', { message: 'targetEntityId debe ser un UUID válido.' })
   @IsNotEmpty()
-  targetEntityId: string;
+  targetEntityId!: string;
 
-  // 💡 Campo para el tipo de la entidad objetivo
-  @IsEnum(TargetEntityType)
+  @IsEnum(NotificationEntityType)
   @IsNotEmpty()
-  targetEntityType: TargetEntityType;
+  targetEntityType!: NotificationEntityType;
+
+  // Origen opcional (ej. qué local disparó la demora)
+  @IsOptional()
+  @IsUUID('4', { message: 'sourceEntityId debe ser un UUID válido.' })
+  sourceEntityId?: string;
+
+  @IsOptional()
+  @IsEnum(NotificationEntityType)
+  sourceEntityType?: NotificationEntityType;
+
+  // Datos extra del dominio (stopId, commandId, courierNumber, elapsedMinutes...)
+  @IsOptional()
+  @IsObject()
+  metadata?: Record<string, unknown>;
+
+  // Clave anti-duplicados (ej. "delay:stopId:originId")
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  dedupeKey?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(300)
   link?: string;
 
   @IsOptional()

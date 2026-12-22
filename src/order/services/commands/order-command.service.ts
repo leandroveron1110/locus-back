@@ -12,6 +12,7 @@ import {
   PaymentMethodType,
   NotificationPriority,
   DeliveryStatus,
+  NotificationEntityType,
 } from '@prisma/client';
 import {
   AggregateOrderDTO,
@@ -30,7 +31,6 @@ import { IOrderGateway } from 'src/order/interfaces/order-gateway.interface';
 import { TOKENS } from 'src/common/constants/tokens';
 import { LoggingService } from 'src/logging/logging.service';
 import { NotificationCommandService } from 'src/notification/service/notification.command.service';
-import { TargetEntityType } from 'src/notification/dto/request/create-notification.dto';
 import { OnEvent } from '@nestjs/event-emitter';
 import { DeliveryZonesQueryService } from 'src/delivery-zones/services/delivery-zones-query.service';
 import {
@@ -902,7 +902,7 @@ export class OrderCommandService
       message,
       targetEntityId: order.businessId,
       priority: NotificationPriority.HIGH,
-      targetEntityType: TargetEntityType.BUSINESS,
+      targetEntityType: NotificationEntityType.BUSINESS,
     });
   }
 
@@ -1053,7 +1053,7 @@ export class OrderCommandService
           status: updatedOrder.status,
           total: `${currentOrder.total}`,
           targetEntityId: currentOrder.userId,
-          targetEntityType: TargetEntityType.USER,
+          targetEntityType: NotificationEntityType.USER,
         });
       }
 
@@ -1235,7 +1235,7 @@ export class OrderCommandService
     targetEntityId: string;
     total: string;
     status: OrderStatus | DeliveryStatus;
-    targetEntityType: TargetEntityType;
+    targetEntityType: NotificationEntityType;
   }) {
     const shortOrderId = `#${order.id.slice(0, 6).toUpperCase()}`; // ID corto en mayúsculas
 
