@@ -42,6 +42,16 @@ export class TreasuryAccountController {
     return this.treasuryAccountService.update(input);
   }
 
+  @Patch("ids")
+  @Public()
+  async updateId(@Body() input: {
+    idPrve: string,
+    newId: string
+  }) {
+    return this.treasuryAccountService.updateId(input.idPrve, input.newId);
+  }
+
+
   @Patch(':idTemp/toggle-active')
   @Public()
   async toggleActive(@Param('idTemp') idTemp: string) {

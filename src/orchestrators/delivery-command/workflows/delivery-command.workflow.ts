@@ -1,6 +1,7 @@
 import {
   CreateDeliveryCommandInput,
   CreateDeliveryCommandService,
+  DeliveryCommandRepositoryPort,
   UpdateLogisticsStatusService,
 } from 'src/cores/delivery-command-core/public';
 
@@ -134,6 +135,15 @@ export class DeliveryCommandWorkflow {
     }
     return result;
   }
+
+  async cancelForBusiness(orderId: string) {
+    const result = await this.transaction.execute(async (repo) => {
+      const commandCore = new CreateDeliveryCommandService(repo.commandRepository);
+      return commandCore.cancelForBusiness(orderId)
+    })
+
+    return result;
+  } 
 
   // =====================================================
   // ACCEPT

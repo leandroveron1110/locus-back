@@ -2,7 +2,8 @@ import { CreateDeliveryCommandInput } from '../inputs/create-delivery-command.in
 import { DeliveryCommandRepositoryPort } from '../ports/delivery-command.repository.port';
 import { CreateDeliveryCommandRule } from '../domain/rules/create-delivery-command.rule';
 import { LogisticsCommandStatus } from '../domain/enums/delivery-command.enums';
-import { DeliveryCommandCreatedSignal } from '../signals/delivery-command-created.signal';
+import { DeliveryCommandCreatedSignal, DeliveryCommandResult } from '../signals/delivery-command-created.signal';
+import { ValidateCancelationForBusiness } from '../domain/rules/command-cancel-for-business.rule';
 
 export class CreateDeliveryCommandService {
   constructor(private readonly repository: DeliveryCommandRepositoryPort) {}
@@ -52,5 +53,26 @@ export class CreateDeliveryCommandService {
       deliveryCompanyId: created.deliveryCompanyId,
       logisticsStatus: created.logisticsStatus,
     };
+  }
+
+
+  async cancelForBusiness(orderId: string): Promise<DeliveryCommandResult<boolean>> {
+    const command = await this.repository.findByOrderID(orderId);
+
+    const plan = ValidateCancelationForBusiness(command);
+
+    const isCancel = await this.repository.cancelForBusiness(plan.commandIds, plan.stopIds);
+
+    if(isCancel) {
+      return {
+        success: true,
+        data: true,
+      }
+    }
+
+    return {
+      success: false,
+      reason:"COMMAND_STOPS_NOT_FINISHED"
+    }
   }
 }

@@ -23,6 +23,8 @@ export class DeliveryService implements IDeliveryService{
   // ----------- Compañías -----------
   async createCompany(data: CreateDeliveryCompanyDto) {
     data.isActive = true;
+    data.ownerId = "1fd64795-c804-4c11-b268-720bf805d387";
+    console.log(data)
     const owner = await this.prisma.user.findUnique({where: {id: data.ownerId}, select: {id: true}});
     if(owner) {
       return await this.prisma.deliveryCompany.create({ data });

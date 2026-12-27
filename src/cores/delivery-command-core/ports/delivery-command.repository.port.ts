@@ -18,7 +18,7 @@ export interface CreateDeliveryCommandRecord {
 
   originName: string | null;
   originAddress: string;
-  originLatitude: number ;
+  originLatitude: number;
   originLongitude: number;
 
   nodeId: string | null;
@@ -38,11 +38,25 @@ export interface CommandStatuses {
   readonly commandId: string;
   readonly businessStatus: BusinessCommandStatus | null;
   readonly logisticsStatus: LogisticsCommandStatus;
-  readonly logisticsOriginId: string | null
+  readonly logisticsOriginId: string | null;
+}
+
+interface Stops {
+  id: string;
+  status: string;
+}
+export interface CommandByOrderId {
+  id: string;
+  orderId: string | null;
+  stops: Stops[];
 }
 
 export interface DeliveryCommandRepositoryPort {
   create(record: CreateDeliveryCommandRecord): Promise<CreatedDeliveryCommand>;
+
+  cancelForBusiness(commandIds: string[], stopIds: string[]): Promise<boolean>;
+
+  findByOrderID(orderId: string): Promise<CommandByOrderId[]>;
 
   existsActiveCompany(deliveryCompanyId: string): Promise<boolean>;
 

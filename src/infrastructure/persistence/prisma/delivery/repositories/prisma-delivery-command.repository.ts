@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import {
   BusinessCommandStatus,
+  CommandByOrderId,
   CommandSource,
   CommandStatuses,
   CreatedDeliveryCommand,
@@ -43,6 +44,81 @@ export class PrismaDeliveryCommandRepository
     private readonly prisma: PrismaService,
     private readonly tx?: Prisma.TransactionClient,
   ) {}
+
+  async findByOrderID(orderId: string): Promise<CommandByOrderId[]> {
+    try {
+      const resultCommand = await this.prisma.deliveryCommandV2.findMany({
+        where: {
+          orderId: orderId,
+        },
+        select: {
+          id: true,
+          orderId: true,
+          stops: {
+            select: {
+              id: true,
+              status: true,
+            },
+          },
+        },
+      });
+
+      return resultCommand;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async cancelForBusiness(
+    commandIds: string[],
+    stopIds: string[],
+  ): Promise<boolean> {
+    const hasCommands = commandIds.length > 0;
+    const hasStops = stopIds.length > 0;
+    if (!hasCommands && !hasStops) return false;
+
+    const now = new Date();
+
+    if (hasCommands && hasStops) {
+      const commands = await this.db.deliveryCommandV2.updateMany({
+        where: { id: { in: commandIds } },
+        data: {
+          businessStatus: 'CANCELLED',
+        },
+      });
+      const stops = await this.db.deliveryStop.updateMany({
+        where: {
+          id: { in: stopIds },
+        },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: now,
+        },
+      });
+
+      return commands.count > 0 || stops.count > 0;
+    }
+
+    if (hasCommands) {
+      const res = await this.db.deliveryCommandV2.updateMany({
+        where: { id: { in: commandIds } },
+        data: {
+          businessStatus: 'CANCELLED',
+          logisticsStatus: 'CANCELLED',
+        },
+      });
+      return res.count > 0;
+    }
+
+    const res = await this.db.deliveryStop.updateMany({
+      where: { id: { in: stopIds } },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now,
+      },
+    });
+    return res.count > 0;
+  }
 
   parseGeoJsonPolygon(raw: unknown): GeoJsonPolygonLike | null {
     if (!raw) return null;
@@ -318,7 +394,6 @@ export class PrismaDeliveryCommandRepository
         logisticsStatus: 'ACCEPTED',
       },
     });
-
   }
 
   async findStatusesById(commandId: string): Promise<CommandStatuses | null> {

@@ -71,7 +71,7 @@ export class CourierController {
   @Public()
   getStops(
     @Param('courierId') courierId: string,
-    @Query() dto: {companyId: string},
+    @Query() dto: { companyId: string },
   ) {
     return this.courierQuery.getStops({
       courierId,
@@ -111,6 +111,39 @@ export class CourierController {
   @Public()
   setWorkingState(@Param('id') id: string, @Body() dto: SetWorkingStateDto) {
     return this.courierCommand.setWorkingState(id, dto.isAvailable);
+  }
+
+  @Patch(':id/activate')
+  @Public()
+  activate(@Param('id') id: string) {
+    return this.courierCommand.activate(id);
+  }
+
+  @Patch(':id/deactivate')
+  @Public()
+  deactivate(@Param('id') id: string) {
+    return this.courierCommand.deactivate(id);
+  }
+
+  @Patch(':id/suspend')
+  @Public()
+  suspend(@Param('id') id: string) {
+    return this.courierCommand.suspend(id);
+  }
+
+  @Patch(':id/ban')
+  @Public()
+  ban(@Param('id') id: string) {
+    return this.courierCommand.ban(id);
+  }
+
+  @Patch(':id/current-node')
+  @Public()
+  setCurrentNode(
+    @Param('id') id: string,
+    @Body() dto: { nodeId?: string | null },
+  ) {
+    return this.courierCommand.setCurrentNode(id, dto.nodeId ?? null);
   }
 
   @Patch(':id/password')

@@ -149,27 +149,44 @@ export class CourierQueryService {
     return stops;
   }
 
-  async getStops(input: {
-    courierId: string;
-    companyId: string;
-  }) {
+  async getStops(input: { courierId: string; companyId: string }) {
     const { courierId, companyId } = input;
     const stops = await this.prisma.deliveryStop.findMany({
-        where: {
-          deliveryCompanyId: companyId,
-          status: {
-            notIn: [DeliveryStopStatus.DELIVERED, DeliveryStopStatus.CANCELLED],
-          },
-          activeCourierId: courierId,
+      where: {
+        deliveryCompanyId: companyId,
+        status: {
+          notIn: [DeliveryStopStatus.DELIVERED, DeliveryStopStatus.CANCELLED],
         },
-        select: AVAILABLE_STOP_SELECT,
-        orderBy: {
-          createdAt: 'asc',
-        },
-      })
-
-
+        activeCourierId: courierId,
+      },
+      select: AVAILABLE_STOP_SELECT,
+      orderBy: {
+        createdAt: 'asc',
+      },
+    });
 
     return stops;
+  }
+
+  /**
+   * Hidratación inicial de la flota de una empresa.
+   * Devuelve todos los cadetes con su nodo actual y cantidad de paradas activas.
+   * Los cambios posteriores se sincronizan por WebSocket.
+   */
+  async findByDeliveryCompany(deliveryCompanyId: string) {
+    return this.prisma.courier.findMany({
+      where: {
+        deliveryCompanyId,
+      },
+      select: {
+        id: true,
+        courierNumber: true,
+        currentNodeId: true,
+        status: true,
+        isAvailable: true,
+        lastSeenAt: true,
+      },
+      orderBy: [{ isAvailable: 'desc' }, { lastSeenAt: 'desc' }],
+    });
   }
 }

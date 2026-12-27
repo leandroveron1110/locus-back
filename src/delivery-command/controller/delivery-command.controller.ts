@@ -1,10 +1,4 @@
-
-import {
-  Controller,
-  Patch,
-  Param,
-  Body,
-} from '@nestjs/common';
+import { Controller, Patch, Param, Body } from '@nestjs/common';
 
 import { Public } from 'src/auth/decorators/public.decorator';
 import { DeliveryStopWorkflow } from 'src/orchestrators/delivery-stop/delivery-stop';
@@ -18,14 +12,11 @@ import { UpdateDeliveryStopDestinationDto } from 'src/orchestrators/delivery-sto
 
 @Controller('delivery-stop')
 export class DeliveryStopsController {
-  constructor(
-    private readonly deliveryStop: DeliveryStopWorkflow,
-  ) {}
+  constructor(private readonly deliveryStop: DeliveryStopWorkflow) {}
 
   // --------------------------------------------------
   // ACCEPT
   // --------------------------------------------------
-
 
   // --------------------------------------------------
   // PICKUP
@@ -33,10 +24,7 @@ export class DeliveryStopsController {
 
   @Patch(':id/base/pickup/:stopId')
   @Public()
-  basePickupDispatch(
-    @Param('id') id: string,
-    @Param('stopId') stopId: string,
-  ) {
+  basePickupDispatch(@Param('id') id: string, @Param('stopId') stopId: string) {
     return this.deliveryStop.pickup({
       deliveryCompanyId: id,
       stopId,
@@ -50,10 +38,10 @@ export class DeliveryStopsController {
   ) {
     const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
 
-      if(deliveryCompanyId) {
-        payload.deliveryCompanyId = deliveryCompanyId;
-        return this.deliveryStop.updateDeliveryStopDestination(payload);
-      }
+    if (deliveryCompanyId) {
+      payload.deliveryCompanyId = deliveryCompanyId;
+      return this.deliveryStop.updateDeliveryStopDestination(payload);
+    }
   }
 
   // --------------------------------------------------
@@ -62,15 +50,13 @@ export class DeliveryStopsController {
 
   @Patch('base/completed')
   @Public()
-  baseSetCompleted(
-    @Body() dto: DeliverDeliveryStopInput,
-  ) {
+  baseSetCompleted(@Body() dto: DeliverDeliveryStopInput) {
     const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
 
-      if(deliveryCompanyId) {
-        dto.deliveryCompanyId = deliveryCompanyId
-        return this.deliveryStop.completed(dto);
-      }
+    if (deliveryCompanyId) {
+      dto.deliveryCompanyId = deliveryCompanyId;
+      return this.deliveryStop.completed(dto);
+    }
   }
 
   // --------------------------------------------------
@@ -79,16 +65,13 @@ export class DeliveryStopsController {
 
   @Patch('base/failed')
   @Public()
-  baseSetFailed(
-    @Body() dto: FailDeliveryStopInput,
-  ) {
-          const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+  baseSetFailed(@Body() dto: FailDeliveryStopInput) {
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
 
-      if(deliveryCompanyId) {
-        dto.deliveryCompanyId =  deliveryCompanyId;
-        return this.deliveryStop.fail(dto);
-
-      }
+    if (deliveryCompanyId) {
+      dto.deliveryCompanyId = deliveryCompanyId;
+      return this.deliveryStop.fail(dto);
+    }
   }
 
   // --------------------------------------------------
@@ -97,16 +80,14 @@ export class DeliveryStopsController {
 
   @Patch('cancel/:stopId')
   @Public()
-  baseCancelDispatch(
-    @Param('stopId') stopId: string,
-  ) {
-      const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+  baseCancelDispatch(@Param('stopId') stopId: string) {
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
 
-      if(deliveryCompanyId) {
-        return this.deliveryStop.cancel({
-          deliveryCompanyId: deliveryCompanyId,
-          stopId,
-        });
-      }
+    if (deliveryCompanyId) {
+      return this.deliveryStop.cancel({
+        deliveryCompanyId: deliveryCompanyId,
+        stopId,
+      });
     }
+  }
 }

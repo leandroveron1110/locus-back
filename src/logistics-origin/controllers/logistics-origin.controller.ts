@@ -47,10 +47,9 @@ export class LogisticsOriginController {
   @Public()
   async findAll() {
     const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
-
-    if(deliveryCompanyId)
-
-    return this.query.findAllByDeliveryCompanyId(deliveryCompanyId);
+    console.log(process.env.DELIVERY_COMPANY_ID);
+    if (deliveryCompanyId)
+      return this.query.findAllByDeliveryCompanyId(deliveryCompanyId);
   }
 
   /**
@@ -61,8 +60,7 @@ export class LogisticsOriginController {
   async findOne(@Param('id') id: string) {
     const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
 
-    if(deliveryCompanyId)
-    return this.query.findById(id, deliveryCompanyId);
+    if (deliveryCompanyId) return this.query.findById(id, deliveryCompanyId);
   }
 
   @Get('business/:id')
@@ -85,9 +83,10 @@ export class LogisticsOriginController {
   @Patch(':id')
   @Public()
   async update(@Param('id') id: string, @Body() dto: UpdateLogisticsOriginDto) {
-    const deliveryCompanyId = 'REEMPLAZAR_POR_EMPRESA_AUTENTICADA';
-
-    return this.command.update(id, deliveryCompanyId, dto);
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+    console.log(process.env.DELIVERY_COMPANY_ID);
+    if (deliveryCompanyId)
+      return this.command.update(id, deliveryCompanyId, dto);
   }
 
   /**
@@ -96,8 +95,8 @@ export class LogisticsOriginController {
   @Delete(':id')
   @Public()
   async delete(@Param('id') id: string) {
-    const deliveryCompanyId = 'REEMPLAZAR_POR_EMPRESA_AUTENTICADA';
-
-    return this.command.delete(id, deliveryCompanyId);
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+    console.log(process.env.DELIVERY_COMPANY_ID);
+    if (deliveryCompanyId) return this.command.delete(id, deliveryCompanyId);
   }
 }

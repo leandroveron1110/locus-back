@@ -31,6 +31,7 @@ export class DeliveryController {
   // --- CRUD compañías ---
   
   @Post('companies')
+  @Public()
   create(@Body() dto: CreateDeliveryCompanyDto) {
     return this.deliveryService.createCompany(dto);
   }

@@ -70,15 +70,15 @@ export class DeliveryCommandsV2Controller {
       source: CommandSource.BUSINESS_APP,
     };
     const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
-    if(deliveryCompanyId) {
-      comand.deliveryCompanyId =  deliveryCompanyId
+    if (deliveryCompanyId) {
+      comand.deliveryCompanyId = deliveryCompanyId;
       return this.deliveryCommandWorkflow.createByBusiness({
         stops: stops,
         command: comandCreate,
       });
     }
 
-    throw new Error(`Sin compania de delivery`)
+    throw new Error(`Sin compania de delivery`);
   }
 
   @Post('assig')
@@ -93,7 +93,6 @@ export class DeliveryCommandsV2Controller {
     return await this.assignDeliveryStopOrchestrator.reassing(dto);
   }
 
-
   @Post('accepted')
   @Public()
   async updateStopStatus(@Body() input: { idCommand: string; nodeId: string }) {
@@ -103,10 +102,20 @@ export class DeliveryCommandsV2Controller {
     });
   }
 
+  @Patch('cancel/business/:orderId')
+  @Public()
+  baseCancelDispatch(@Param('orderId') orderId: string) {
+    const deliveryCompanyId = process.env.DELIVERY_COMPANY_ID;
+
+    if (deliveryCompanyId) {
+      return this.deliveryCommandWorkflow.cancelForBusiness(orderId);
+    }
+  }
+
   @Delete()
   @Public()
   async deleteAll() {
-     const { count: co } = await this.prisma.deliveryCommandV2.deleteMany()
+    const { count: co } = await this.prisma.deliveryCommandV2.deleteMany();
     const { count: c } = await this.prisma.deliveryStop.deleteMany();
     // const { count: deletCourier } = await this.prisma.courier.deleteMany();
     const { count: deletAssig } = await this.prisma.stopAssignment.deleteMany();

@@ -17,6 +17,7 @@ export const COMMAND_LIST_ITEM_SELECT = {
   originAddress: true,
   originLatitude: true,
   originLongitude: true,
+  orderId: true,
   logisticsNodeId: true,
   logisticsNode: {
     select: {
@@ -61,6 +62,7 @@ export function mapCommandToListItems(
   const baseItem = {
     commandId: command.id,
     source: command.source,
+    orderId: command.orderId,
     logisticsStatus: command.logisticsStatus,
     businessStatus: command.businessStatus,
     createdAt: command.createdAt,

@@ -96,6 +96,13 @@ export class TreasuryAccountService {
     });
   }
 
+  async updateId(idPrev: string, newId: string) {
+    return await this.prisma.treasuryAccount.update({
+      where: { id: idPrev},
+      data: { id: newId } 
+    })
+  }
+
   async toggleActive(idTemp: string) {
     const account = await this.findByIdTemp(idTemp);
 

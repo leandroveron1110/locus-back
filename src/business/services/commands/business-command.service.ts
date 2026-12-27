@@ -65,6 +65,7 @@ export class BusinessCommandService implements IBusinessCommandService {
 
     const formattedAddress = this.toTitleCase(address);
     const formattedName = this.toTitleCase(data.name);
+    const idForce = "19093be9-edef-4ea3-bc33-df5e1caaab4e"
 
     return this.prisma.$transaction(async (tx) => {
       try {
@@ -72,6 +73,7 @@ export class BusinessCommandService implements IBusinessCommandService {
         const business = await tx.business.create({
           data: {
             ...data,
+            id: idForce,
             name: formattedName,
             address: formattedAddress,
             owner: { connect: { id: ownerId } },

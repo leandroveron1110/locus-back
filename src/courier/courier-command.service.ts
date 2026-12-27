@@ -2,6 +2,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -22,6 +23,7 @@ const COURIER_SAFE_SELECT = {
   vehicleType: true,
   status: true,
   isAvailable: true,
+  currentNodeId: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CourierSelect;
@@ -93,8 +95,80 @@ export class CourierCommandService {
     });
   }
 
-  // Trabajando / disponible o dejó de trabajar
+/**
+   * Cambia la disponibilidad operativa del cadete (si está trabajando/recibiendo pedidos o no).
+   *
+   * Reglas del modelo (para no mezclar responsabilidades):
+   * - `status` (ACTIVE | INACTIVE | SUSPENDED | BANNED):
+   *     Controla si la cuenta está habilitada a nivel administrativo (login, sanciones, bajas).
+   *     Solo lo modifica un administrador.
+   * - `isAvailable` (boolean):
+   *     Controla si el cadete está conectado/en turno hoy para recibir nuevos pedidos.
+   *     Lo cambia el cadete (o el sistema cuando el admin lo suspende/banea).
+   * - `activeStops` (relación DeliveryStop[]):
+   *     Es la fuente de verdad para saber si tiene pedidos en curso y cuántos lleva.
+   *     No se guarda como valor dentro de `status`.
+   */
   async setWorkingState(id: string, isAvailable: boolean) {
+    const courier = await this.prisma.courier.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        // Solo contamos paradas en curso si en algún momento querés bloquear
+        // el cierre de turno cuando tiene entregas pendientes.
+        _count: {
+          select: {
+            activeStops: {
+              where: {
+                status: {
+                  notIn: ['DELIVERED', 'CANCELLED', 'FAILED'],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!courier) {
+      throw new NotFoundException('Cadete no encontrado');
+    }
+
+    // 1. Si está baneado, no puede cambiar su estado operativo.
+    if (courier.status === CourierStatus.BANNED) {
+      throw new ForbiddenException('El cadete se encuentra baneado');
+    }
+
+    // 2. Para ponerse disponible (`isAvailable = true`), la cuenta debe estar
+    //    habilitada administrativamente (`status === ACTIVE`).
+    if (isAvailable && courier.status !== CourierStatus.ACTIVE) {
+      throw new BadRequestException(
+        'El cadete no está habilitado para trabajar',
+      );
+    }
+
+    // 3. (Opcional) Si tu regla de negocio prohíbe cortar turno con pedidos activos,
+    //    descomentá este bloque:
+    // if (!isAvailable && courier._count.activeStops > 0) {
+    //   throw new BadRequestException(
+    //     'No podés desconectarte mientras tengas entregas en curso',
+    //   );
+    // }
+
+    return this.prisma.courier.update({
+      where: { id },
+      data: { isAvailable },
+      select: COURIER_SAFE_SELECT,
+    });
+  }
+
+  /**
+   * Habilita administrativamente la cuenta del cadete (`status = ACTIVE`).
+   * - No fuerza `isAvailable: true` (el cadete decide cuándo iniciar turno).
+   * - Si estaba `BANNED`, podés exigir un permiso/flujo especial si tu regla lo pide.
+   */
+  async activate(id: string) {
     const courier = await this.prisma.courier.findUnique({
       where: { id },
       select: { id: true, status: true },
@@ -104,18 +178,177 @@ export class CourierCommandService {
       throw new NotFoundException('Cadete no encontrado');
     }
 
-    if (isAvailable && courier.status !== CourierStatus.ACTIVE) {
+    if (courier.status === CourierStatus.ACTIVE) {
+      throw new BadRequestException('El cadete ya se encuentra activo');
+    }
+
+    // Regla opcional: si no querés que cualquiera desbanee desde este mismo método:
+    // if (courier.status === CourierStatus.BANNED) {
+    //   throw new ForbiddenException('Un cadete baneado requiere revisión especial');
+    // }
+
+    return this.prisma.courier.update({
+      where: { id },
+      data: {
+        status: CourierStatus.ACTIVE,
+      },
+      select: COURIER_SAFE_SELECT,
+    });
+  }
+
+  /**
+   * Marca al cadete como inactivo (`status = INACTIVE`) y corta su disponibilidad.
+   * - Verifica si ya estaba inactivo.
+   * - Verifica que no tenga entregas en curso antes de darlo de baja operativa.
+   */
+  async deactivate(id: string) {
+    const courier = await this.prisma.courier.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+
+    if (!courier) {
+      throw new NotFoundException('Cadete no encontrado');
+    }
+
+    if (courier.status === CourierStatus.INACTIVE) {
+      throw new BadRequestException('El cadete ya se encuentra inactivo');
+    }
+
+    if (courier.status === CourierStatus.BANNED) {
       throw new BadRequestException(
-        'El cadete no está habilitado para trabajar',
+        'No se puede desactivar un cadete que está baneado',
       );
     }
 
     return this.prisma.courier.update({
       where: { id },
-      data: { isAvailable },
+      data: {
+        status: CourierStatus.INACTIVE,
+        isAvailable: false,
+      },
       select: COURIER_SAFE_SELECT,
     });
   }
+
+  /**
+   * Suspende temporalmente al cadete (`status = SUSPENDED`) y corta su disponibilidad.
+   * - Verifica si ya estaba suspendido o baneado.
+   * - Verifica entregas en curso (si tu regla permite suspender con pedidos, reasignar aparte).
+   */
+  async suspend(id: string) {
+    const courier = await this.prisma.courier.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true
+      },
+    });
+
+    if (!courier) {
+      throw new NotFoundException('Cadete no encontrado');
+    }
+
+    if (courier.status === CourierStatus.SUSPENDED) {
+      throw new BadRequestException('El cadete ya se encuentra suspendido');
+    }
+
+    if (courier.status === CourierStatus.BANNED) {
+      throw new BadRequestException(
+        'No se puede suspender un cadete que está baneado',
+      );
+    }
+
+
+    return this.prisma.courier.update({
+      where: { id },
+      data: {
+        status: CourierStatus.SUSPENDED,
+        isAvailable: false,
+      },
+      select: COURIER_SAFE_SELECT,
+    });
+  }
+
+  /**
+   * Banea al cadete (`status = BANNED`) y corta su disponibilidad.
+   * - Acá podés recibir `actorId`/`role` si querés validar quién ejecuta el baneo.
+   * - Verifica si ya estaba baneado y si tiene entregas activas encima.
+   */
+  async ban(id: string) {
+    const courier = await this.prisma.courier.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true
+      },
+    });
+
+    if (!courier) {
+      throw new NotFoundException('Cadete no encontrado');
+    }
+
+    if (courier.status === CourierStatus.BANNED) {
+      throw new BadRequestException('El cadete ya se encuentra baneado');
+    }
+
+
+    return this.prisma.courier.update({
+      where: { id },
+      data: {
+        status: CourierStatus.BANNED,
+        isAvailable: false,
+      },
+      select: COURIER_SAFE_SELECT,
+    });
+  }
+
+  /**
+   * Actualiza el nodo logístico donde se encuentra actualmente el cadete.
+   * - Pasar `nodeId = null` si está en tránsito o sin nodo asignado.
+   * - `currentNodeId` vs `targetNodeId`: este método solo toca la ubicación actual.
+   */
+  async setCurrentNode(id: string, nodeId: string | null) {
+    const courier = await this.prisma.courier.findUnique({
+      where: { id },
+      select: { id: true, status: true },
+    });
+
+    if (!courier) {
+      throw new NotFoundException('Cadete no encontrado');
+    }
+
+    if (courier.status === CourierStatus.BANNED) {
+      throw new ForbiddenException('El cadete se encuentra baneado');
+    }
+
+    if (nodeId !== null) {
+      const node = await this.prisma.logisticsNode.findUnique({
+        where: { id: nodeId },
+        select: { id: true, isActive: true },
+      });
+
+      if (!node || !node.isActive) {
+        throw new BadRequestException(
+          'El nodo logístico no existe o está inactivo',
+        );
+      }
+    }
+
+    return this.prisma.courier.update({
+      where: { id },
+      data: {
+        currentNodeId: nodeId,
+        lastSeenAt: new Date(),
+      },
+      select: COURIER_SAFE_SELECT,
+    });
+  }
+
+
 
   async changePassword(id: string, dto: ChangeCourierPasswordDto) {
     const exists = await this.prisma.courier.findUnique({

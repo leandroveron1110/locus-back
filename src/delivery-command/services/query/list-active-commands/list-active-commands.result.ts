@@ -34,6 +34,7 @@ export interface DeliveryCommandDelivery {
 
 export interface DeliveryCommandListItem {
   commandId: string;
+  orderId: string | null,
   stopId: string | null;
   source: CommandSource;
   logisticsStatus: LogisticsCommandStatusV2;
