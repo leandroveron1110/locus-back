@@ -101,6 +101,12 @@ export class CourierController {
     return this.courierQuery.findById(id);
   }
 
+  @Get('company/:deliveryCompanyId')
+  @Public()
+  findByDeliveryCompany(@Param('deliveryCompanyId') deliveryCompanyId: string) {
+    return this.courierQuery.findByDeliveryCompany(deliveryCompanyId);
+  }
+
   @Patch(':id')
   @Public()
   update(@Param('id') id: string, @Body() dto: UpdateCourierDto) {
